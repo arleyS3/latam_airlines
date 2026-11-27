@@ -36,8 +36,8 @@ publicadas, panel agregado de decisiones y perfil retrospectivo del vuelo
 (`api/app/routers/rampa.py:137-141`, `api/app/routers/simulacion.py:93`,
 `api/app/routers/modelo.py:79`, `api/app/routers/panel.py:83`,
 `api/app/routers/vuelos.py:79`). **Once rutas** bajo `/api/v1`: el contrato de `meta.recurso`
-las enumera una a una (`api/app/main.py:65-77`) y `main` monta ocho routers
-(`api/app/main.py:108-115`); el cliente del repositorio es una SPA React que hace polling cada
+las enumera una a una (`api/app/main.py:74-86`) y `main` monta ocho routers
+(`api/app/main.py:139-146`); el cliente del repositorio es una SPA React que hace polling cada
 15 s, 10 s con el panel activo (`web/src/api/usePolling.ts:29`, `:31`).
 
 ## 2. Arquitectura en una vista
@@ -207,7 +207,7 @@ falta de cita deja el paso 4 en `negado` y la respuesta queda solo con `ESTADO`.
 | Catálogo | Cerrado: solo se cita un `DOC-00N` del catálogo aprobado; admite documentos nuevos y `preguntas_alternativas` sin cambiar código | `api/datos/ORQUESTACION.md` §3 |
 | Carga | Perezosa y **una sola vez por app**, en `app.state`, con cerrojo de doble comprobación; el catálogo se lee de `public.documento_conocimiento` | `api/app/routers/copiloto.py:141-142`, `:162`; `api/app/servicios/documentos.py:568` |
 
-La carga **no ocurre al arrancar**: `ciclo_de_vida` no abre nada (`api/app/main.py:80-91`), así
+La carga **no ocurre al arrancar**: `ciclo_de_vida` no abre nada (`api/app/main.py:105-117`), así
 que la app responde `/api/v1/salud` sin base y sin haber leído el catálogo. Con `DATABASE_URL`
 el catálogo sale de `public.documento_conocimiento` (`api/datos/cargar_documentos.py` lo carga;
 `api/datos/DOCUMENTOS.md`); sin `DATABASE_URL` —pruebas unitarias y capa pura del evaluador—
@@ -421,6 +421,7 @@ recomendado para cerrarlo, sin improvisar en producción, está en §14.1.
 | Límites | 60 req/min en `copiloto` y un cubo compartido de 240 req/min de lectura, por principal y ventana deslizante de 60 s | `api/app/seguridad/limites.py:106-110` |
 | Alcance del límite | **Por proceso**: una instancia en `app.state`; con varios workers o réplicas el límite efectivo se multiplica y **no es un límite distribuido** | `api/app/seguridad/limites.py:68-80` |
 | Egress | El clasificador es la **única** salida a un tercero, con interruptor tri-estado leído en cada consulta y respaldo local ante cualquier fallo | `api/app/servicios/clasificador.py:116`, `:351-366` |
+| Documentación | `/api/v1/docs` es pública y sin token (se publica el contrato, no se ejecuta la operación). En `produccion` la Swagger UI va en **modo de solo consulta**: `supportedSubmitMethods: []` (ningún método ejecutable), `validatorUrl: null` (el OpenAPI no viaja al validador remoto) y `persistAuthorization: false` (nada queda en el almacenamiento del navegador); ReDoc sigue deshabilitada. Fuera de `produccion` la UI es interactiva | `api/app/main.py:88-102`, `:133-135` |
 
 Sin `COPILOTO_CLASIFICADOR` ni clave no se construye ningún cliente: el modo publicado es
 `ESTRUCTURADO` y no hay socket (`api/datos/CLASIFICADOR.md` §2). Encendido, lo que sale es la
@@ -433,11 +434,11 @@ pregunta enmascarada y el catálogo de intenciones, nunca el estado, el corte ni
 | El cuaderno compara SVM, KNN, árbol y boosting | Ningún k-NN ni ensemble en `api/`: `grep -rniI 'knn\|KNeighbors\|RandomForest\|GradientBoosting\|ensemble\|ExtraTrees\|DecisionTree' api/app api/evaluacion api/ml/*.py` no devuelve nada. El único modelo de riesgo es un `SVC` | `api/ml/riesgo.py:246`; `AGENT.md:39` atribuye esas variantes al cuaderno |
 | El vectorizador es `TfidfVectorizer` de sklearn | Es una reimplementación con biblioteca estándar que **imita** su comportamiento; `api/app/` no importa `sklearn` en ningún módulo | `api/app/servicios/documentos.py:34-40`, `:158` |
 | "Sistema multiagente" | Dos pipelines, Copiloto y Centinela, sobre **un** orquestador. No hay bucle de agente, ni planificador, ni registro de herramientas, ni mensajes entre agentes, ni memoria por agente. `rampa` es un router y `detector`/`asignador` son funciones SQL | `api/app/servicios/orquestador.py:356`; `api/migraciones/015_detector_alertas.sql`; `api/migraciones/014_operador_asignacion.sql:329` |
-| `panel.py` no presta servicio (versión anterior de este README) | **Matizado**: el agregado ya se **publica** en `GET /panel/decisiones` con contrato, repositorio y pruebas; lo que sigue sin consumidor es la **pantalla** —la SPA solo tiene el tipo generado, ninguna página lo llama | `api/app/routers/panel.py:83`; `api/app/main.py:114`; `web/src/api/tipos.gen.ts:67` |
+| `panel.py` no presta servicio (versión anterior de este README) | **Matizado**: el agregado ya se **publica** en `GET /panel/decisiones` con contrato, repositorio y pruebas; lo que sigue sin consumidor es la **pantalla** —la SPA solo tiene el tipo generado, ninguna página lo llama | `api/app/routers/panel.py:83`; `api/app/main.py:145`; `web/src/api/tipos.gen.ts:67` |
 | `interno.verdad_simulacion` nunca se puebla (versión anterior de este README) | **Falso hoy**: la escribe el generador (`018`) y el cargador del cuaderno. Lo que sigue cierto es que **nadie la lee** en línea: `interno` está revocado para los roles de aplicación | `api/migraciones/018_verdad_simulacion.sql:506`, `:615`; `api/datos/APLICACION.md` §3.7 |
 | `consultas.csv` no se importa (versión anterior de este README) | **Falso hoy**: con `--incluir-alertas` el importador carga `agentes/consultas.csv` como **noveno** archivo (200 filas, 100/100 por tipo) | `api/datos/importar.py:218-239`, `:275` |
 | `018_verdad_simulacion.sql` forma parte del despliegue | **No**: el plan de `aplicar_esquema.sh` y la tabla de `APLICACION.md` §2 terminan en `017`; aplicarla es un paso manual hasta que lo haga `T8` | `api/datos/aplicar_esquema.sh:39-74`; `api/datos/GENERADOR.md:76` |
-| `web/README.md`: «consume las nueve rutas publicadas» | Hoy son **once**; la frase quedó vieja. Además, `/panel/decisiones` tiene tipo generado pero ninguna pantalla que lo llame | `web/README.md:3`; `api/app/main.py:65-77` |
+| `web/README.md`: «consume las nueve rutas publicadas» | Hoy son **once**; la frase quedó vieja. Además, `/panel/decisiones` tiene tipo generado pero ninguna pantalla que lo llame | `web/README.md:3`; `api/app/main.py:74-86` |
 | El cuaderno de búsqueda compara cuatro algoritmos y los cuatro están servidos | Solo A\* está en el servicio; BFS, DFS y Dijkstra no existen en `api/app` (Dijkstra solo como referencia en `api/pruebas/paridad`) | `api/app/servicios/centinela.py:24-26` |
 | El cron alimenta al ML | No lo hace: los lotes leen `datasets/derivados/*.csv`; el cron escribe operación viva que el servicio lee en línea | `api/ml/riesgo.py:111-112`; §8.1 |
 | Existe `public.documento_conocimiento` | Cierto desde `api/migraciones/017_documento_conocimiento.sql`: el catálogo del Copiloto vive en la base y el servicio lo lee con `public.documentos_conocimiento()`; `base_conocimiento.json` es la fuente versionada del lote, no la de la petición | `api/migraciones/017_documento_conocimiento.sql`; `api/app/servicios/documentos.py`; `api/datos/DOCUMENTOS.md` |

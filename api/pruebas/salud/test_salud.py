@@ -12,8 +12,15 @@ endpoint según ``AGENT.md`` §4:
 - ``meta.recurso`` usa la forma ``<dominio>.<accion>`` (§4.2);
 - las fechas viajan en UTC ISO-8601 con ``Z`` y ``corte_utc`` es ``null``
   porque la salud no depende de un corte temporal (§4.2);
-- el contrato se publica en ``/api/v1/openapi.json`` y ``/api/v1/docs`` se
-  deshabilita con ``ENTORNO = produccion`` (§4.4);
+- el contrato se publica en ``/api/v1/openapi.json`` con el **mismo**
+  documento en ``local`` y en ``produccion`` (§4.4);
+- ``/api/v1/docs`` es pública: fuera de ``produccion`` es interactiva y en
+  ``produccion`` se sirve la misma Swagger UI en **modo de solo consulta**
+  (``supportedSubmitMethods`` vacío, ``validatorUrl`` nulo y
+  ``persistAuthorization`` falso), mientras ``/api/v1/redoc`` sigue
+  deshabilitada (§4.4);
+- las rutas protegidas siguen exigiendo token en ``produccion``: la
+  documentación pública no abre ninguna de ellas.
 - el healthcheck no exige token y no importa el driver de Postgres: el
   servicio se evalúa sin base viva.
 
@@ -154,12 +161,100 @@ class SaludTest(unittest.TestCase):
     def test_docs_sigue_activa_fuera_de_produccion(self) -> None:
         self.assertEqual(self.cliente.get("/api/v1/docs").status_code, 200)
 
-    def test_docs_se_deshabilita_en_produccion(self) -> None:
+    def docs_de_produccion(self) -> str:
+        """HTML de ``/api/v1/docs`` con la app construida en ``produccion``."""
+
+        cliente = TestClient(cargar_app(ENTORNO="produccion"))
+        respuesta = cliente.get("/api/v1/docs")
+
+        self.assertEqual(respuesta.status_code, 200, respuesta.text)
+        return respuesta.text
+
+    def test_docs_se_publica_sin_token_en_produccion(self) -> None:
         cliente = TestClient(cargar_app(ENTORNO="produccion"))
 
-        self.assertEqual(cliente.get("/api/v1/docs").status_code, 404)
+        respuesta = cliente.get("/api/v1/docs")
+
+        self.assertEqual(respuesta.status_code, 200, respuesta.text)
+        self.assertIn("text/html", respuesta.headers["content-type"])
+        self.assertIn("SwaggerUIBundle", respuesta.text)
+        self.assertIn("url: '/api/v1/openapi.json'", respuesta.text)
         self.assertEqual(cliente.get("/api/v1/openapi.json").status_code, 200)
         self.assertEqual(cliente.get("/api/v1/salud").status_code, 200)
+
+    def test_la_ui_de_produccion_no_ejecuta_peticiones(self) -> None:
+        html = self.docs_de_produccion()
+
+        self.assertIn('"supportedSubmitMethods": []', html)
+
+    def test_la_ui_de_produccion_no_manda_el_contrato_al_validador(self) -> None:
+        html = self.docs_de_produccion()
+
+        self.assertIn('"validatorUrl": null', html)
+        self.assertNotIn("validator.swagger.io", html)
+
+    def test_la_ui_de_produccion_no_persiste_autorizacion(self) -> None:
+        html = self.docs_de_produccion()
+
+        self.assertIn('"persistAuthorization": false', html)
+        self.assertNotIn("localStorage", html)
+        self.assertNotIn("sessionStorage", html)
+
+    def test_redoc_sigue_deshabilitada_en_produccion(self) -> None:
+        cliente = TestClient(cargar_app(ENTORNO="produccion"))
+
+        self.assertEqual(cliente.get("/api/v1/redoc").status_code, 404)
+        self.assertEqual(cliente.get("/api/v1/openapi.json").status_code, 200)
+
+    def test_el_contrato_publicado_no_cambia_con_el_entorno(self) -> None:
+        local = self.cliente.get("/api/v1/openapi.json").json()
+        produccion = TestClient(cargar_app(ENTORNO="produccion"))
+        publicado = produccion.get("/api/v1/openapi.json").json()
+
+        self.assertEqual(local, publicado)
+
+    def test_la_ui_fuera_de_produccion_sigue_siendo_interactiva(self) -> None:
+        for entorno in ("local", "demo"):
+            with self.subTest(entorno=entorno):
+                cliente = TestClient(cargar_app(ENTORNO=entorno))
+                respuesta = cliente.get("/api/v1/docs")
+
+                self.assertEqual(respuesta.status_code, 200, respuesta.text)
+                self.assertNotIn("supportedSubmitMethods", respuesta.text)
+                self.assertNotIn("validatorUrl", respuesta.text)
+                self.assertNotIn("persistAuthorization", respuesta.text)
+
+    def test_las_rutas_protegidas_siguen_pidiendo_token_en_produccion(self) -> None:
+        cliente = TestClient(cargar_app(ENTORNO="produccion"))
+        rutas = (
+            ("/api/v1/rampa/alertas", "/api/v1/rampa/alertas", "rampa.alertas"),
+            (
+                "/api/v1/rampa/ruta?origen=LIM01&destino=LIM06",
+                "/api/v1/rampa/ruta",
+                "rampa.ruta",
+            ),
+            (
+                "/api/v1/panel/decisiones",
+                "/api/v1/panel/decisiones",
+                "panel.decisiones",
+            ),
+        )
+
+        for peticion, ruta, recurso in rutas:
+            respuesta = cliente.get(peticion)
+
+            self.assertEqual(respuesta.status_code, 401, f"{peticion}: {respuesta.text}")
+            sobre = respuesta.json()
+            self.assertIs(sobre["ok"], False)
+            self.assertIsNone(sobre["datos"])
+            self.assertEqual(sobre["error"]["codigo"], "NO_AUTENTICADO")
+            self.assertEqual(
+                sobre["error"]["mensaje"],
+                "Falta el token de acceso o no es válido.",
+            )
+            self.assertEqual(sobre["error"]["detalle"], {"ruta": ruta})
+            self.assertEqual(sobre["meta"]["recurso"], recurso)
+            self.assertEqual(respuesta.headers["x-traza-id"], sobre["meta"]["traza_id"])
 
     def test_la_salud_no_importa_el_driver_de_postgres(self) -> None:
         entorno = {

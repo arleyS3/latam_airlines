@@ -302,7 +302,7 @@ Reglas verificables:
 - Sin orígenes permitidos no hay CORS: no se responde preflight ni se publican cabeceras `Access-Control-Allow-*`. Nunca se publica comodín y solo se aceptan orígenes `https` (host normalizado, `/` final ignorado).
 - El cuerpo se rechaza **antes** de ejecutar la ruta y antes de abrir el pool, con el sobre único, `400 PETICION_INVALIDA` y `detalle {campo: "cuerpo", motivo: "demasiado_grande"}`; el valor por defecto es 64 KiB y un valor inválido vuelve al valor por defecto.
 - `statement_timeout` es de 5000 ms por conexión del pool (parámetro libpq `options`, `TIEMPO_MAXIMO_SENTENCIA_MS`), vive en el código y no tiene variable para desactivarlo.
-- En `produccion` se publica HSTS y se deshabilitan `/api/v1/docs` y `/api/v1/redoc`; fuera de `produccion` no hay `Strict-Transport-Security`. Las cabeceras de endurecimiento se publican tanto en éxito como en error.
+- En `produccion` se publica HSTS; `/api/v1/docs` sigue siendo pública y sin token, pero en **modo de solo consulta** (decisión humana del 2026-11-27: el contrato se consulta, la UI no ejecuta peticiones, no manda el documento a un validador remoto y no persiste credenciales) y `/api/v1/redoc` queda deshabilitada. Fuera de `produccion` la UI es interactiva, ReDoc está disponible y no hay `Strict-Transport-Security`. Las cabeceras de endurecimiento se publican tanto en éxito como en error.
 - Ningún secreto, DSN ni clave del proveedor se versiona: viven solo en Railway/Vercel.
 
 ### S15 · K-Means y métricas: paridad con los cuadernos, sin puntajes por fila

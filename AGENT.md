@@ -275,7 +275,7 @@ Nunca se devuelven trazas de Python, SQL ni nombres de tablas en `error.detalle`
 
 ### 4.4 OpenAPI como fuente de verdad
 
-- Servicio: `GET /api/v1/openapi.json`. Documentación interactiva en `/api/v1/docs`, deshabilitada cuando `ENTORNO = produccion`.
+- Servicio: `GET /api/v1/openapi.json`. Documentación interactiva en `/api/v1/docs`, pública y sin token en todos los entornos; con `ENTORNO = produccion` se publica en **modo de solo consulta** (`supportedSubmitMethods` vacío, `validatorUrl` nulo y `persistAuthorization` falso: no ejecuta peticiones, no manda el documento a un validador remoto y no guarda credenciales) y `/api/v1/redoc` queda deshabilitada. El contrato publicado y los permisos de las rutas no cambian con el entorno.
 - El sobre se define **una vez** en `app/contrato/sobre.py` como `Sobre[T]` genérico y cada ruta declara solo su `datos`.
 - Los tipos del frontend se generan; si un PR cambia un campo sin regenerar tipos, la revisión lo rechaza.
 

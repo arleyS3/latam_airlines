@@ -46,7 +46,7 @@ identidades) y viven en su terminal, nunca en Railway.
 | # | Variable | Obligatoria | Valor por defecto | Efecto y validación |
 |---|---|---|---|---|
 | 1 | `PORT` | Railway la inyecta | — | Puerto que `uvicorn` escucha (`--port $PORT`). El proceso no la lee; la usa el comando de arranque. |
-| 2 | `ENTORNO` | Sí | `local` | `local`, `demo` o `produccion` (se compara en minúsculas y sin espacios). En `produccion` deshabilita `/api/v1/docs` y `/api/v1/redoc` y **publica HSTS**; fuera de `produccion` no hay `Strict-Transport-Security`. |
+| 2 | `ENTORNO` | Sí | `local` | `local`, `demo` o `produccion` (se compara en minúsculas y sin espacios). En `produccion` publica `/api/v1/docs` en **modo de solo consulta** (la Swagger UI no ejecuta peticiones, no manda el contrato al validador remoto y no recuerda credenciales), deshabilita `/api/v1/redoc` y **publica HSTS**; fuera de `produccion` la documentación es interactiva, ReDoc está disponible y no hay `Strict-Transport-Security`. |
 | 3 | `DATABASE_URL` | Sí para las rutas de datos | — | DSN del pooler de Supabase. El login debe ser **no privilegiado** y disfrutar de los privilegios de `api_app` (§8): nunca `service_role` ni el propietario de las tablas. Sin ella, `/salud` responde y las rutas de datos fallan cerradas con `503 DEPENDENCIA_NO_DISPONIBLE`. |
 | 4 | `SUPABASE_URL` | Sí | — | Origen `https` del proyecto Supabase, sin ruta, credenciales, consulta ni fragmento. De ella se derivan el emisor (`/auth/v1`) y el JWKS; un token nunca elige su URL de claves (§8). |
 | 5 | `SUPABASE_JWT_AUD` | No | `authenticated` | Audiencia esperada del JWT. Un token con otra `aud` es `401 NO_AUTENTICADO`. |
@@ -362,6 +362,9 @@ curl -sS -i "$API/api/v1/no-existe"
 
 # 5. Rutas de datos sin token: el contrato responde 401 antes de abrir el pool.
 curl -sS -i "$API/api/v1/rampa/ruta?origen=LIM01&destino=LIM06"
+
+# 6. Documentación pública: la UI de producción llega en modo de solo consulta.
+curl -sS "$API/api/v1/docs" | grep -E 'supportedSubmitMethods|validatorUrl|persistAuthorization'
 ```
 
 Resultados esperados:
@@ -375,8 +378,14 @@ Resultados esperados:
 - toda respuesta lleva `X-Content-Type-Options: nosniff` y
   `Referrer-Policy: no-referrer`; con `ENTORNO=produccion`, además,
   `Strict-Transport-Security: max-age=31536000; includeSubDomains`;
-- con `ENTORNO=produccion`, `/api/v1/docs` responde `404` y
-  `/api/v1/openapi.json` sigue disponible;
+- con `ENTORNO=produccion`, `/api/v1/docs` responde `200` con la Swagger UI de
+  **solo consulta** —`supportedSubmitMethods: []`, `validatorUrl: null` y
+  `persistAuthorization: false`—, `/api/v1/redoc` responde `404` y
+  `/api/v1/openapi.json` sigue disponible; fuera de `produccion` la misma UI es
+  interactiva y no lleva esos tres parámetros;
+- la documentación es pública y no cambia los permisos: un token es igual de
+  obligatorio en `produccion` que en `local`, y sin él las rutas de datos
+  responden `401 NO_AUTENTICADO` antes de abrir el pool;
 - el what-if de rampa (`GET /api/v1/rampa/ruta`, `S12`) sin token responde
   `401 NO_AUTENTICADO` con el sobre de cinco claves, no `503`: la
   autenticación precede al almacén y la ruta nunca inventa una ruta A*.

@@ -25,6 +25,15 @@ La superficie HTTP del navegador (T23 · S3/S5) también se instala aquí, desde
 antes de la ruta. Ninguna de esas piezas cambia una ruta, un modelo ni la forma
 de una respuesta.
 
+La documentación del contrato se sirve también aquí: ``/api/v1/openapi.json``
+sin excepción y ``/api/v1/docs`` (Swagger UI) en **todos** los entornos, pública
+y sin token, porque el contrato se publica para consultarlo. En ``produccion``
+la UI se sirve en modo de **solo consulta** (``SWAGGER_SOLO_LECTURA``): se lee el
+contrato, pero la página no dispara peticiones, no manda el documento a un
+validador remoto y no guarda credenciales en el navegador. ReDoc sigue
+reservada a ``local``/``demo`` (``/api/v1/redoc``). Ni la documentación ni su
+modo tocan el contrato publicado, los permisos de las rutas o los límites.
+
 El almacén es **perezoso** (``app/db/pool.py``): el pool nace en la primera
 petición que lo necesita a partir de ``DATABASE_URL`` (la única configuración,
 §3) y se cierra al apagar la app. Por eso el servicio arranca sin
@@ -76,6 +85,22 @@ RECURSOS: dict[str, str] = {
     f"{PREFIJO}{vuelos.RUTA}": vuelos.RECURSO,
 }
 
+#: Parámetros de Swagger UI cuando ``/api/v1/docs`` se publica en ``produccion``.
+#:
+#: La página es pública y de **solo consulta**: ``supportedSubmitMethods`` vacío
+#: deja la UI sin ningún método ejecutable (no hay «Try it out» que dispare una
+#: llamada), ``validatorUrl: null`` impide que el documento y la URL del servicio
+#: viajen al validador remoto de swagger.io, y ``persistAuthorization: false``
+#: evita que una credencial quede guardada en el navegador. Fuera de
+#: ``produccion`` no se aplica: ``local``/``demo`` conservan la UI interactiva
+#: para probar el servicio. Nada de esto cambia el OpenAPI publicado, los
+#: permisos de las rutas ni el sobre de §4.1.
+SWAGGER_SOLO_LECTURA: dict[str, object] = {
+    "supportedSubmitMethods": [],
+    "validatorUrl": None,
+    "persistAuthorization": False,
+}
+
 
 @asynccontextmanager
 async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
@@ -93,15 +118,21 @@ async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
 
 
 def crear_app() -> FastAPI:
-    """Construye la aplicación leyendo ``ENTORNO`` (§3)."""
+    """Construye la aplicación leyendo ``ENTORNO`` (§3).
+
+    ``/api/v1/docs`` se publica en todos los entornos; en ``produccion`` lo hace
+    con ``SWAGGER_SOLO_LECTURA`` y sin ReDoc, fuera de ``produccion`` de forma
+    interactiva y con ReDoc.
+    """
 
     produccion = os.environ.get("ENTORNO", "local").strip().lower() == "produccion"
     app = FastAPI(
         title=PUBLICO,
         version=VERSION_API,
         openapi_url=f"{PREFIJO}/openapi.json",
-        docs_url=None if produccion else f"{PREFIJO}/docs",
+        docs_url=f"{PREFIJO}/docs",
         redoc_url=None if produccion else f"{PREFIJO}/redoc",
+        swagger_ui_parameters=dict(SWAGGER_SOLO_LECTURA) if produccion else None,
         lifespan=ciclo_de_vida,
     )
     registrar_manejadores(app, RECURSOS)
