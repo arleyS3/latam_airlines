@@ -1,0 +1,436 @@
+# `api/datos/GENERADOR.md` · generador vivo de la simulación
+
+Uso y contrato operativo de `api/migraciones/010_generador.sql`, la extensión de
+**T13/T14** (`odd/tasks/backend-equipaje.md`, spec **S8**) sobre la norma de
+`AGENT.md` §7.4, §5.5 y §8.
+
+La función que este contrato describe ya no es solo la de `010`:
+`015_detector_alertas.sql` le quitó la decisión de la cola (ahora la deriva
+`public.detectar_alertas()`, ver `api/datos/DETECTOR.md`) y
+`018_verdad_simulacion.sql` le añade la escritura de la verdad del simulador
+(§14). Firma, ventana, identificadores, contadores y privilegios no cambian.
+
+`004_simulacion.sql` es un *replay de reloj*: mueve `public.simulacion` y cuenta
+lo que la RLS deja ver de la semilla ya cargada. Esta migración añade la otra
+mitad: un **generador vivo** que, en cada llamada, sigue insertando operaciones
+nuevas —vuelos, maletas, escaneos, incidencias, casos y alertas— en una ventana
+anclada al **reloj real desde el despliegue**. Los CSV de `datasets/` quedan como
+historia congelada: no se modifican, no se re-datan y no se leen desde `interno`.
+
+## 1. Objetos que instala
+
+| Objeto | Qué es |
+|---|---|
+| `origen_generacion` (`vuelo`, `equipaje`, `evento_escaneo`, `incidencia`, `caso_busqueda`, `alerta`) | Marca de procedencia: `SEMILLA` (valor por defecto, lo importado) o `GENERADOR`. Es la frontera entre historia congelada y filas nuevas. |
+| `public.generador_estado` | Una fila por simulación: `ancla_utc` (despliegue), `reloj_utc` (última franja materializada) y `paso` (índice de franjas desde el ancla, incluidas las omitidas). |
+| `public.generador_ventana_omitida` | Franjas de 5 minutos que una llamada no materializó por estar la ventana viva a más de 24 h atrás. El hueco se registra; no se descarta. |
+| `public.avanzar_simulacion_generador(...)` | La **única** ruta de generación. Delega el reloj de demostración en `public.avanzar_simulacion` y materializa la ventana viva. |
+
+No se crea ninguna otra función que inserte filas: la generación vive solo en
+`avanzar_simulacion_generador`.
+
+## 2. Orden de aplicación
+
+```bash
+# Cadena completa: 001–007, 009 y 010. 008 va después de 010 (ver el aviso).
+psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/001_esquema.sql
+psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/002_rls.sql
+psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/003_alerta.sql
+psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/004_simulacion.sql
+psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/005_puntaje_riesgo.sql
+psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/006_consultas.sql
+psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/007_publicacion_riesgo.sql
+psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/009_consulta_fuente_opcional.sql
+psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/010_generador.sql
+
+psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/008_cron.sql
+
+# Reemplazos de la misma función, en este orden: 015 le quita la decisión de la
+# cola y 018 le añade la verdad del simulador (§14).
+psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/015_detector_alertas.sql
+psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/018_verdad_simulacion.sql
+
+python api/datos/importar.py --directorio datasets --incluir-alertas
+psql "$DATABASE_URL_LOCAL" -c 'select public.inicializar_simulacion();'
+```
+
+`010` va **después de `004`** (delega en su función el reloj de demostración) y
+**antes de `008`**, que agenda esta misma entrada. No depende de `005`–`009`: se
+aplica igual en una base parcial. Esta migración no agenda nada, no modifica
+`004` ni el importador, y no publica rutas HTTP.
+
+> **Aviso de orden: el número no es el orden de despliegue.** `008` depende de
+> `010`, aunque su número sea menor: la sentencia agendada es
+> `public.avanzar_simulacion_generador(...)`, que instala esta migración, así que
+> `010` se aplica **antes** que `008` y la cadena queda `001`–`007`, `009`, `010`
+> y por último `008`. El despliegue sigue este orden documentado, **no** el orden
+> léxico (alfabético o numérico) de los nombres de archivo: aplicar `008` antes de
+> `010` falla cerrada con `LAT06` y no deja objetos.
+>
+> `015` y `018` van **después** de `010`, en ese orden: cada una reemplaza
+> `public.avanzar_simulacion_generador(...)` entera, así que aplicarlas al revés
+> devolvería la función a una versión anterior (con alertas decididas por el
+> generador, o sin verdad). `018` falla cerrada con `LAT06` si falta `015`. La
+> cadena completa de un despliegue —con `011`–`014`, `016` y `017` en medio— vive
+> en `api/datos/APLICACION.md` y en `api/datos/aplicar_esquema.sh`; **ese runbook
+> todavía no lista `018`**: hasta que lo haga —tarea `T8` de
+> `odd/tasks/huecos-pendientes.md`—, un despliegue por script aplica la generación
+> de `010`/`015` y no escribe la verdad del §14.
+
+## 3. La llamada
+
+Firma: `avanzar_simulacion_generador(p_pasos, p_clave_idempotencia, p_origen,
+p_alcance, p_hasta_utc, p_ahora_utc)`. Los cinco primeros argumentos tienen el
+mismo nombre, orden y semántica que `public.avanzar_simulacion` (§7.4, §5.5);
+`p_ahora_utc` es el reloj inyectable y es **opcional**.
+
+```sql
+-- Manual: la ruta ya autenticada fija los claims del JWT verificado.
+begin;
+select set_config('request.jwt.claims',
+                  '{"sub":"3f0c0e0a-…","app_metadata":{"rol":"operador","aeropuerto":"SCL"}}',
+                  true);
+select public.avanzar_simulacion_generador(
+  p_pasos              => 1,
+  p_clave_idempotencia => '0d1f6a3c-2b64-4f08-8e15-93c2f0b6d47a',
+  p_origen             => 'MANUAL',
+  p_alcance            => '3f0c0e0a-0b7d-4b3e-9d2f-1a2b3c4d5e6f'
+);
+commit;
+
+-- Cron: la misma función, con identidad de sesión confiable y su propio espacio.
+select public.avanzar_simulacion_generador(
+  1,
+  'cron:' || to_char(now() at time zone 'utc', 'YYYYMMDDHH24MI'),
+  'CRON'
+);
+```
+
+`datos` conserva **exactamente** los ocho campos de §5.5
+(`simulacion_id`, `paso`, `reloj_utc`, `estado`, `idempotente`,
+`eventos_generados`, `alertas_generadas`, `proximo_paso_utc`). Los dos
+contadores cambian de significado respecto de `004`: aquí informan **filas
+realmente insertadas** por la llamada (ver §8).
+
+**Identidad.** Las reglas de `004` no se reimplementan: `MANUAL` exige el
+contexto de operador que la ruta ya verificó (`app_metadata.rol = operador`,
+aeropuerto `SCL`/`LIM`, `sub` igual a `p_alcance`); `CRON` exige
+`public.sesion_confiable()` (`session_user` dueño de las migraciones,
+superusuario o miembro de `service_role`). Un rechazo es `42501`, ocurre antes
+de cualquier escritura y la transacción no deja estado.
+
+**Reloj inyectable.** `p_ahora_utc` permite materializar una franja concreta sin
+depender de `now()`. Es una operación de confianza: exige
+`public.sesion_confiable()`, así que el login del API no puede adelantar ni
+retrasar la ventana viva. La ruta manual y el cron lo omiten.
+
+## 4. Ventana viva
+
+| Regla | Detalle |
+|---|---|
+| Ancla | La **primera** llamada fija `ancla_utc = reloj_utc =` límite de 5 minutos de `now()` (o de `p_ahora_utc`). No hay backfill: la ventana empieza en el despliegue. |
+| Rejilla | Franjas de 5 minutos. `reloj_utc` siempre cae en un límite de 5 minutos UTC. |
+| Avance | Cada llamada intenta llevar `reloj_utc` al último límite completo de `now()`. |
+| Nunca retrocede | Un `p_ahora_utc` anterior al reloj vivo no genera nada ni mueve el reloj. |
+| Tope por llamada | Como mucho **288 franjas (24 h)**. Se materializa la **última** ventana de 24 h. |
+| Huecos | Si la ventana viva está más atrás, el tramo no materializado se inserta en `generador_ventana_omitida` con `motivo = 'ATRASO_MAYOR_A_24H'`, `desde_utc`, `hasta_utc` y `pasos`. Ni se itera sin cota ni se descarta en silencio. |
+| `paso` | Índice de franjas entre `ancla_utc` y `reloj_utc`, incluidas las omitidas. |
+
+## 5. Qué se genera
+
+Todo se deriva de `hashtext` con la semilla constante `latam-generador-2026` y
+la franja o el identificador: **nunca** `random()`. Dos historias idénticas —misma
+semilla, mismas franjas— producen las mismas filas, instantes e identificadores.
+
+| Elemento | Regla determinista |
+|---|---|
+| Vuelo | En cada franja que termina en `:00` o `:30` (uno cada 30 minutos de tiempo vivo). |
+| Ruta | Alterna `SCL→LIM` / `LIM→SCL` por paridad del hash de la franja. |
+| Retrasos y duración | Se copian de un vuelo **semilla** elegido por hash (`order by vuelo_id offset hash % 200`): duración 220 min en la semilla y retrasos plausibles. |
+| Maletas | `8 + hash % 53`, es decir 8–60 por vuelo. |
+| Peso | `5.00–31.99 kg`; `tipo_equipaje` `Especial` en el 6,9 % y `Regular` en el resto (mismas categorías que la semilla). |
+| Anticipación de check-in | 45–200 min antes de la salida programada. |
+| Escaneos | Seis por maleta, en el ciclo canónico y con instantes estrictamente crecientes. |
+| Incidente | 3,2 % de las maletas (`hash % 1000 < 32`, calibrado sobre el 3,18 % de la semilla), reportado 30–120 min después de la llegada real. |
+| Alerta | 13,9 % de las incidencias (`hash % 1000 < 139`), ≈ 0,15 alertas por vuelo. `ALTA` en el 40 % (`hash % 100 < 40`) y `MEDIA` en el resto. |
+| Resolución de la incidencia | 6–18 h después del reporte (360 + `hash % 720` minutos), aplicada por el barrido de cada franja. |
+
+### Ciclo canónico de una maleta
+
+```
+CHECKIN → CLASIFICACION_ORIGEN → CARGA_CONFIRMADA      (aeropuerto de origen)
+        → DESCARGA_CONFIRMADA → CLASIFICACION_DESTINO → INGRESO_FAJA  (destino)
+```
+
+- Los tres primeros escaneos usan nodos del **aeropuerto de origen** del vuelo;
+  los tres últimos, del **de destino**. El aeropuerto del evento coincide con el
+  del nodo.
+- Entre dos etapas del mismo aeropuerto se camina por una arista **`disponible`**
+  de `public.conexion`; si el nodo no tiene salida disponible se conserva el
+  mismo nodo (no se inventan aristas ni nodos).
+- Todos los escaneos son `CONFIRMADO`, con `tecnologia` `QR` o `BLE` por hash.
+- Los instantes se derivan del vuelo: `CHECKIN` = salida programada −
+  anticipación; `CLASIFICACION_ORIGEN` = check-in + 5–20 min;
+  `CARGA_CONFIRMADA` = salida real − 10–30 min (nunca antes de la clasificación);
+  `DESCARGA_CONFIRMADA` = llegada real + 0–10 min; `CLASIFICACION_DESTINO` y
+  `INGRESO_FAJA`, +5–20 / +5–25 min.
+
+Un vuelo generado se materializa completo en su franja, así que sus instantes se
+extienden hacia delante (la llegada es ~220 min después). Las políticas RLS leen
+con `seguridad.corte_utc() = min(corte de la petición, now())`: esas filas
+**existen** y quedan visibles cuando llega su instante. El panel no se adelanta
+ni ve operaciones futuras.
+
+## 6. Identificadores reservados
+
+Las filas generadas usan el prefijo `9` seguido de la franja `YYMMDDHH24MI` y el
+ordinal, de modo que no colisionan con ningún identificador de la semilla
+(`VUE-0001…0200`, `BAG-000001…010000`, `EVT-0000001…0058545`, `CAS-0001…0030`,
+`ALT-00001…00030`, `INC-00001…00318`):
+
+| Tabla | Forma | Ejemplo | CHECK |
+|---|---|---|---|
+| `vuelo` | `VUE-9` + franja | `VUE-92612010030` | `^VUE-9[0-9]{10}$` |
+| `equipaje` | `BAG-9` + franja + ordinal (2) | `BAG-9261201003001` | `^BAG-9[0-9]{12}$` |
+| `evento_escaneo` | `EVT-9` + franja + ordinal de maleta + etapa | `EVT-92612010030010` | `^EVT-9[0-9]{13}$` |
+| `caso_busqueda` | `CAS-9` + franja + ordinal | `CAS-9261201003001` | — |
+| `alerta` | `ALT-9` + franja + ordinal | `ALT-9261201003001` | `^ALT-9[0-9]{12}$` |
+| `incidencia` | `INC-9` + franja + ordinal | `INC-9261201003001` | `^INC-9[0-9]{12}$` |
+
+Los `CHECK` de formato del corte (`^VUE-[0-9]{4}$`, `^BAG-[0-9]{6}$`,
+`^EVT-[0-9]{7}$`, `^ALT-[0-9]{5}$`, `^INC-[0-9]{5}$`) se **amplían** en `010`
+—nunca se restringen— con una segunda rama que solo acepta la forma larga si
+`origen_generacion = 'GENERADOR'`. Una fila marcada `SEMILLA` sigue obligada al
+formato original: el importador y sus pruebas no cambian. La razón de la
+ampliación es de capacidad: con `VUE-[0-9]{4}` el generador agotaría sus
+identificadores en 20 días a 48 vuelos diarios; con la franja temporal dentro del
+id el espacio es temporal y no se agota.
+
+## 7. Cupos de la cola
+
+Antes de crear el **caso y su alerta** se comprueban dos cupos sobre las alertas
+**generadas** abiertas, es decir, aquellas cuya incidencia generada sigue
+`EN_INVESTIGACION`:
+
+| Cupo | Máximo |
+|---|---|
+| Alertas `ALTA` abiertas | **3** |
+| Alertas `ALTA` + `MEDIA` abiertas | **6** |
+
+- Los cupos son globales, no por aeropuerto.
+- La cola se libera sola: el barrido de cada franja resuelve (`RESUELTA` +
+  `fecha_resolucion_utc`) las incidencias generadas cuya antigüedad determinista
+  venció. La resolución se calcula con la misma función de hash en la creación y
+  en el barrido, así que es reproducible.
+- Si el cupo está lleno, **no se crea la alerta ni su caso**; la incidencia
+  (que no tiene prioridad y por tanto no consume cupo) ya quedó registrada y se
+  resolverá igual. Una ráfaga nunca deja más de 3 `ALTA` ni más de 6
+  `ALTA+MEDIA` abiertas en ningún instante.
+- Las 30 alertas de la semilla son historia congelada (`SEMILLA`) y **no**
+  consumen cupo; `estado_alerta` se mantiene en `PENDIENTE_REVISION`, el único
+  valor del catálogo de §2, de modo que el listado de rampa sigue publicando el
+  contrato actual.
+
+## 8. Contadores
+
+`eventos_generados` y `alertas_generadas` informan las filas que esta llamada
+insertó realmente (`evento_escaneo` y `alerta` con `origen_generacion =
+'GENERADOR'`, diferencia antes/después dentro de la transacción). No son los
+conteos de visibilidad de la semilla que calcula `004` cuando se la llama
+directamente: son dos preguntas distintas y esta función responde la del
+generador.
+
+La respuesta guardada en `public.simulacion_ejecucion` se corrige con esos
+números, así que repetir la misma `Idempotency-Key` devuelve el `datos`
+original —con los mismos contadores— y `idempotente: true`.
+
+Vuelos, maletas, incidencias y casos se consultan en sus tablas: el sobre de
+§5.5 no tiene campos para ellos y este cambio no altera el contrato HTTP.
+
+## 9. Idempotencia, concurrencia y estado terminal
+
+| Aspecto | Regla |
+|---|---|
+| Cerrojo | `pg_advisory_xact_lock(hashtext('latam.simulacion'), hashtext('SIM-PILOTO-2026'))`, el mismo de `004` (reentrante en la misma transacción). Serializa la marca de idempotencia, el reloj de demostración y la materialización. |
+| Deduplicación | La autoridad sigue siendo `004`: `(simulación, origen, alcance, clave)` con la huella canónica de `{pasos, hasta_utc}`. Un conflicto es `LAT01`. |
+| Repetición | Si la clave ya estaba registrada, se devuelve el `datos` guardado y **no se genera** nada, aunque el reloj real haya avanzado. |
+| Misma franja, otra clave | No inserta filas: el reloj vivo ya está en esa franja. Responde con contadores en `0`. |
+| `TERMINAL` | Cuando el reloj de demostración llega a `fin_utc`, `004` congela `paso`/`reloj_utc` y sus llamadas son no-ops idempotentes; el generador **sigue** materializando la ventana viva. El replay de la semilla y la generación en vivo son dos líneas de tiempo distintas. |
+| Atomicidad | Reloj de demostración, ventana viva, filas generadas y registro de idempotencia se confirman juntos. Un error no deja reloj movido ni media operación. |
+
+## 10. Roles y privilegios
+
+| Rol | Puede | No puede |
+|---|---|---|
+| `api_app` | `execute` de `avanzar_simulacion_generador` **solo** con contexto de operador y sin `p_ahora_utc` | `CRON`, `inicializar_simulacion`, `select`/`insert`/`update`/`delete` sobre las tablas, incluida la marca `origen_generacion` |
+| `service_role` (importador y cron) | `execute` de la función (identidad confiable para `CRON`) | nada de lo que la migración concede |
+| dueño de las migraciones | todo: inicializa, genera y ejecuta el cron local | — |
+| `anon`, `authenticated`, `PUBLIC` | nada: revoque explícito sobre las dos tablas, su secuencia y la función | ejecutar la función o leer las tablas |
+
+Los revoques son explícitos sobre los objetos de `010`, sin tocar los `ALTER
+DEFAULT PRIVILEGES` ni los privilegios de objetos ajenos. RLS queda activa en
+`generador_estado` y `generador_ventana_omitida` **sin políticas**: el API solo
+entra por la función `security definer`, con `search_path = pg_catalog, public,
+interno`.
+
+## 11. Las dos entradas ya apuntan aquí (costura cerrada)
+
+- **HTTP (T13).** `POST /api/v1/simulacion/avanzar` llama a
+  `public.avanzar_simulacion_generador` con `p_origen => 'MANUAL'` y el `sub` del
+  JWT verificado como `p_alcance`; la capa que lo hace es
+  `api/app/db/simulacion.py` desde `api/app/routers/simulacion.py`. La ruta no
+  tiene un segundo camino de avance.
+- **Cron (T14).** `008_cron.sql` agenda exactamente la sentencia de §3:
+  `select public.avanzar_simulacion_generador(1, 'cron:' || to_char(now() at time
+  zone 'utc', 'YYYYMMDDHH24MI'), 'CRON')`. Una corrida agendada mueve el reloj de
+  demostración **e inserta** la operación de su franja.
+- **Esta migración no agenda ni publica rutas.** `010` no crea trabajos de
+  `pg_cron` ni toca `app/`: instala la entrada que ambas ya usan. La agenda vive
+  en `008_cron.sql` (`api/datos/CRON.md`) y la llamada manual en
+  `api/app/db/simulacion.py`.
+- **Tablas de la semilla.** No se regeneran CSV ni se re-fecha la semilla: sigue
+  siendo la historia del escenario.
+
+## 12. Códigos propios
+
+| SQLSTATE | Significado |
+|---|---|
+| `LAT01` | Conflicto de idempotencia (misma clave, otra carga) |
+| `LAT02` | `hasta_utc` anterior al reloj de la demostración |
+| `LAT03` | La simulación no está inicializada |
+| `LAT04` | La simulación ya está inicializada |
+| `LAT05` | Semilla ausente o vacía para la demostración |
+| `LAT06` | Falta la semilla mínima del generador (`nodo`, `conexion` disponibles o `vuelo` semilla) |
+| `22023` | Argumento fuera de rango o forma inválida |
+| `42501` | Sin contexto de operador (`MANUAL`), sin identidad de sesión confiable (`CRON`) o intento de inyectar `p_ahora_utc` desde una sesión no confiable |
+
+## 13. Pruebas
+
+```bash
+python3 -m unittest discover -s api/pruebas/generador_db -v
+```
+
+Cubren: determinismo entre dos bases con la misma historia, ciclo canónico y
+coherencia de aeropuerto, rangos reservados y marca de procedencia, cupos en
+ráfaga de 24 h, calibración de vuelos/maletas/incidencias/alertas, catch-up
+acotado con hueco marcado, reloj vivo monótono, idempotencia y repetición,
+contadores reales, reloj terminal que no detiene la generación, semilla y verdad
+de la semilla intactas (generación **confirmada** en una base propia),
+preservación de `004` y del formato de la semilla, privilegios por rol y
+serialización por cerrojo.
+
+La verdad del simulador (§14) tiene además su propio bloque: una verdad por
+maleta fabricada, la forma exacta del `jsonb` comparada contra los hechos del
+mismo acto (ciclo de seis etapas, vuelo y aeropuertos, incidencia declarada),
+determinismo entre dos bases, el **control** de que cada alerta derivada por
+`public.detectar_alertas()` queda clasificada por la verdad (real o falso
+positivo, sin resto y sin falsos positivos sin explicar), que un error después de
+generar no deja ni hecho ni verdad a medias, y que reaplicar `018` es seguro.
+
+La base es un Postgres 16 desechable en Docker (`--network none`, sin puertos, sin
+credenciales); se omite con motivo explícito si no hay Docker o la imagen local, y
+nunca escribe en el árbol de trabajo.
+
+## 14. Verdad del simulador (`interno.verdad_simulacion`)
+
+`018_verdad_simulacion.sql` hace que el generador escriba, en la **misma
+transacción** que fabrica el hecho, una etiqueta por maleta en
+`interno.verdad_simulacion` (`001_esquema.sql:314`). Es la única escritura de esa
+tabla en el repositorio: no hay `verdad_simulacion.csv` en `datasets/`, no hay
+cargador, y el API no puede leerla (`interno` está revocado para `api_app` desde
+`001_esquema.sql`).
+
+### 14.1 Forma de una fila
+
+| Columna | Contenido |
+|---|---|
+| `equipaje_id` | Clave primaria: la maleta fabricada (`BAG-9…`). No se reescribe nunca (`on conflict (equipaje_id) do nothing`), así que la verdad de una fila que ya existía —la semilla, un canario— no se pisa. |
+| `verdad` | Lo que el generador fabricó para esa maleta (§14.1). |
+| `generado_en` | `now()` de la transacción que fabricó el hecho. |
+
+`verdad` es un `jsonb` con exactamente cinco claves:
+
+```json
+{
+  "vuelo_id": "VUE-92612010030",
+  "origen": "SCL",
+  "destino": "LIM",
+  "ciclo": [
+    {"tipo_evento": "CHECKIN", "instante_utc": "2026-11-30T21:14:00Z",
+     "nodo_id": "SCL01", "aeropuerto": "SCL"},
+    {"tipo_evento": "CLASIFICACION_ORIGEN", "instante_utc": "…",
+     "nodo_id": "…", "aeropuerto": "SCL"},
+    {"tipo_evento": "CARGA_CONFIRMADA", "instante_utc": "…",
+     "nodo_id": "…", "aeropuerto": "SCL"},
+    {"tipo_evento": "DESCARGA_CONFIRMADA", "instante_utc": "…",
+     "nodo_id": "…", "aeropuerto": "LIM"},
+    {"tipo_evento": "CLASIFICACION_DESTINO", "instante_utc": "…",
+     "nodo_id": "…", "aeropuerto": "LIM"},
+    {"tipo_evento": "INGRESO_FAJA", "instante_utc": "…",
+     "nodo_id": "…", "aeropuerto": "LIM"}
+  ],
+  "incidencia": null
+}
+```
+
+- `ciclo` son las seis lecturas `CONFIRMADO` del ciclo canónico de §5, **en el
+  orden canónico**, con el instante, el nodo y el aeropuerto que el generador
+  insertó. Los instantes se escriben en UTC (`YYYY-MM-DDTHH:MM:SSZ`) para que el
+  `jsonb` no dependa del `TimeZone` de la sesión: dos historias idénticas producen
+  la misma verdad byte a byte.
+- `incidencia` vale `null` cuando el generador no fabricó ninguna, o
+  `{"incidencia_id": "INC-9…", "tipo_incidencia": "NO_ENTREGADO_EN_PLAZO",
+  "fecha_reporte_utc": "…"}` cuando sí (3,2 % de las maletas, §5).
+
+No se escribe nada más: la verdad no repite el vuelo entero, ni las políticas
+RLS, ni los cupos, ni el `estado_incidencia` —ese estado lo muta el barrido de
+§4, no es lo que se fabricó—. Los valores salen de las **mismas variables** con
+las que el generador inserta los hechos, así que hecho y verdad no pueden
+divergir: si la transacción revierte, no quedan hechos sin verdad ni verdad sin
+hecho.
+
+### 14.2 Qué pregunta responde
+
+**«De las alertas que `public.detectar_alertas()` deriva, ¿cuáles corresponden a
+una incidencia simulada real y cuáles son falsos positivos?»**, para las maletas
+`GENERADOR`:
+
+```sql
+select a.alerta_id, a.equipaje_id, a.tipo_alerta, a.fecha_alerta_utc,
+       case when t.verdad->'incidencia' = 'null'::jsonb
+            then 'FALSO_POSITIVO' else 'INCIDENCIA_REAL' end as clase
+  from public.alerta a
+  join interno.verdad_simulacion t on t.equipaje_id = a.equipaje_id
+ where a.origen_generacion = 'GENERADOR';
+```
+
+Para un falso positivo la verdad dice además **por qué** lo es: la lectura que la
+regla echó de menos está fabricada con instante **posterior** al umbral de la
+alerta (`fecha_alerta_utc`). El detector afirmó, correctamente al corte, que no
+había lectura confirmada; no afirmó que la maleta hubiera perdido nada (§2). El
+control de `api/pruebas/generador_db/` exige que ese caso cubra **todos** los
+falsos positivos: una alerta que la verdad no explica es un fallo de la prueba,
+no una alerta más.
+
+Estado observado del escenario congelado (12 h de operación viva, el de la
+prueba): el detector deriva **3** alertas, las tres `CARGA_SIN_ESCANEO`; las tres
+son falsos positivos y las tres quedan explicadas por la verdad. Ninguna cae
+sobre una maleta con incidencia simulada — con la calibración actual de 3,2 % de
+incidencias y el cupo de 3 `ALTA`, la rama «real» puede quedar vacía en una
+ventana corta, y eso también es información: sin verdad solo se sabría que hay
+3 alertas.
+
+### 14.3 Qué pregunta **no** responde
+
+- **Nada sobre las maletas `SEMILLA`.** La verdad solo etiqueta lo que el
+  generador fabricó; la verdad de la historia importada es la propia semilla
+  (`public.incidencia`), que no se re-etiqueta. Una consulta que una la verdad con
+  alertas debe excluir o tratar aparte las alertas de la semilla (que el detector
+  ni siquiera evalúa).
+- **Si el tipo o la prioridad de la alerta son los correctos.** El generador solo
+  fabrica incidencias `NO_ENTREGADO_EN_PLAZO`; una `CARGA_SIN_ESCANEO` no se
+  explica por una incidencia fabricada, sino por el horizonte del detector.
+- **Si una maleta «se perdió».** El generador no fabrica pérdidas y la verdad no
+  inventa esa etiqueta (§2: ausencia de escaneo ≠ pérdida).
+- **Qué decidió un humano** sobre la alerta: eso vive en
+  `public.decision_alerta` (`011_decision_alerta.sql`).

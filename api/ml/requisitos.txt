@@ -1,0 +1,8 @@
+# Entorno local del lote de riesgo SVM (T16 · S7-S8).
+# Instalación solo desde el índice público, dentro de api/ml/.venv (ignorado):
+#   python3.12 -m venv api/ml/.venv
+#   api/ml/.venv/bin/pip install --index-url https://pypi.org/simple -r api/ml/requisitos.txt
+scikit-learn==1.9.1
+pandas==3.1.1
+numpy==2.5.5
+scipy==1.18.1

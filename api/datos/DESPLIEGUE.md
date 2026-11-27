@@ -1,0 +1,270 @@
+# `api/datos/DESPLIEGUE.md` · variables y migraciones del despliegue
+
+Contrato operativo de la unidad **T23** (`S3`·`S5` de
+`odd/tasks/backend-equipaje.md`): qué variables de entorno necesita el servicio
+para arrancar en Railway, en qué orden se definen, qué migraciones se aplican y
+en qué orden, y cómo comprobar que el despliegue quedó sano.
+
+La §3 añade el contrato de la **imagen** que Railway construye desde
+`api/Dockerfile` (**T27**): comandos de build y de arranque, ruta del
+healthcheck y la regla de que la imagen no lleva credenciales.
+
+La fuente normativa sigue siendo `AGENT.md` (§3, §4, §8). Este documento **no**
+cambia rutas, contratos ni modelos: describe cómo se configura lo que ya está
+commiteado.
+
+**Los valores viven en Railway/Vercel, nunca en el repositorio.** No se versionan
+`.env`, credenciales, `DATABASE_URL`, claves de Supabase ni `OPENCODE_GO_API_KEY`;
+tampoco se copian a capturas, cuadernos o este archivo.
+
+## Plantilla versionable: `env.example`
+
+En la raíz del repositorio está `env.example`: la plantilla versionable de esta
+lista. Contiene **solo nombres** de variables, agrupados por componente (servicio,
+base de datos, autenticación, HTTP, clasificador opcional, cargas offline y
+frontend), con una línea de comentario por variable que dice qué es, si es
+obligatoria y quién la lee. No lleva valores reales ni secretos: los únicos
+valores presentes son los que ya son públicos por ser el valor por defecto.
+
+Los **valores reales viven solo en Railway** (servicio web y lotes) **y en
+Vercel** (`VITE_API_BASE_URL`), y nunca en el repositorio. El repositorio ignora
+`.env` y `.env.*`, así que la plantilla se versiona como `env.example` y se copia
+a un archivo local no versionado con prefijo `.env`, que jamás se confirma.
+
+---
+
+## 1. Variables de entorno, en orden
+
+El servicio lee la configuración **solo** del entorno. Las cinco primeras son
+obligatorias en cualquier despliegue funcional; las tres siguientes endurecen la
+superficie del navegador; las del clasificador (8 a 12) son opcionales y se dejan
+sin definir si no se usan; la 13 es del front y no la lee el servicio; y **las
+cuatro últimas (14 a 17) tampoco las lee el servicio**: son de las herramientas
+que ejecuta una persona (la aplicación del esquema y el aprovisionamiento de
+identidades) y viven en su terminal, nunca en Railway.
+
+| # | Variable | Obligatoria | Valor por defecto | Efecto y validación |
+|---|---|---|---|---|
+| 1 | `PORT` | Railway la inyecta | — | Puerto que `uvicorn` escucha (`--port $PORT`). El proceso no la lee; la usa el comando de arranque. |
+| 2 | `ENTORNO` | Sí | `local` | `local`, `demo` o `produccion` (se compara en minúsculas y sin espacios). En `produccion` deshabilita `/api/v1/docs` y `/api/v1/redoc` y **publica HSTS**; fuera de `produccion` no hay `Strict-Transport-Security`. |
+| 3 | `DATABASE_URL` | Sí para las rutas de datos | — | DSN del pooler de Supabase. El login debe ser **no privilegiado** y disfrutar de los privilegios de `api_app` (§8): nunca `service_role` ni el propietario de las tablas. Sin ella, `/salud` responde y las rutas de datos fallan cerradas con `503 DEPENDENCIA_NO_DISPONIBLE`. |
+| 4 | `SUPABASE_URL` | Sí | — | Origen `https` del proyecto Supabase, sin ruta, credenciales, consulta ni fragmento. De ella se derivan el emisor (`/auth/v1`) y el JWKS; un token nunca elige su URL de claves (§8). |
+| 5 | `SUPABASE_JWT_AUD` | No | `authenticated` | Audiencia esperada del JWT. Un token con otra `aud` es `401 NO_AUTENTICADO`. |
+| 6 | `LATAM_ORIGENES_PERMITIDOS` | Sí para el front | cadena vacía | Lista separada por comas de **orígenes `https`** que pueden llamar desde el navegador, por ejemplo `https://piloto.vercel.app,https://admin.example.com`. Se normaliza el host y se ignora un `/` final. Los elementos que no sean origen `https` —incluido `*`— se descartan. **Lista vacía (o ausente) = sin CORS**: el servicio no responde preflight ni publica cabeceras `Access-Control-Allow-*`. Nunca se publica comodín. |
+| 7 | `LATAM_CUERPO_MAXIMO_BYTES` | No | `65536` (64 KiB) | Tope del cuerpo de una petición. Un cuerpo mayor se rechaza con el sobre único, `400 PETICION_INVALIDA` y `detalle {campo: "cuerpo", motivo: "demasiado_grande"}` antes de ejecutar la ruta y antes de abrir el pool. Un valor no entero o `<= 0` vuelve al valor por defecto. |
+| 8 | `COPILOTO_CLASIFICADOR` | No | automático | Interruptor **tri-estado** del clasificador externo del Copiloto (§6.2). Ausente o vacío = **automático**: la presencia de `OPENCODE_GO_API_KEY` decide, como en el cuaderno. `1`, `true`, `si`/`sí`, `on` o `yes` (sin distinguir mayúsculas ni espacios de borde) lo **encienden**; `0`, `false`, `no`, `off` o cualquier otro valor explícito lo **apagan** (falla cerrado). Con el interruptor apagado, sin clave o con configuración inválida el servicio responde `modo: "ESTRUCTURADO"` sin construir cliente. **Advertencia de privacidad:** encenderlo **saca del despliegue** la pregunta enmascarada de un pasajero (`[código]`/`[dato]`) hacia un tercero; si la política de datos del piloto no admite esa transferencia, se deja sin `COPILOTO_CLASIFICADOR` y sin clave, o directamente con `0`. |
+| 9 | `OPENCODE_GO_API_KEY` | Sí para encender | — | Clave del proveedor del clasificador. Es un secreto de Railway: nunca en el repositorio ni en el front. |
+| 10 | `OPENCODE_GO_BASE_URL` | No | `https://api.deepseek.com` | URL base `https` del API compatible con OpenAI, sin credenciales, consulta ni fragmento; el servicio añade `/chat/completions` salvo que ya lo traiga. `https://opencode.ai/zen/go/v1` es el ejemplo alterno documentado. Una URL inválida deja el clasificador apagado (`modo: "ESTRUCTURADO"`). |
+| 11 | `OPENCODE_GO_MODEL` | No | `deepseek-flash` | Modelo que el proveedor debe usar; el del cuaderno es el valor por defecto y otro identificador configurable debe confirmarse contra el catálogo del proveedor. |
+| 12 | `OPENCODE_GO_TIMEOUT_SEGUNDOS` | No | `15` (segundos) | Espera máxima por petición al proveedor. Un valor ausente, no numérico, cero o negativo vuelve al valor por defecto; un *timeout* cae a `RESPALDO_ESTRUCTURADO` y sigue la recuperación local. |
+| 13 | `VITE_API_BASE_URL` | Solo en Vercel | — | URL pública del API en Railway, usada por el build del front (`web/`) y por la generación de tipos desde `/api/v1/openapi.json`. Es pública, no un secreto; no la lee el servicio. |
+| 14 | `SUPABASE_SERVICE_KEY` | Solo para el aprovisionamiento | — | Clave de **servicio** del proyecto Supabase (panel → Authentication → API Keys). La leen **solo** `api/datos/usuarios.py` y `api/datos/titulares.py`; el servicio web no la lee ni la necesita. Es un secreto de la terminal de quien opera: nunca en el repositorio, en una captura ni en un `.env` versionado, y las dos herramientas se niegan a correr si parece la clave pública (`sb_publishable_…` o un JWT con `role: "anon"`). |
+| 15 | `LATAM_CLAVE_DEMO` | Solo para el aprovisionamiento | — | Contraseña compartida de las cinco cuentas de demostración, mínimo 8 caracteres. `usuarios.py` la lee del **nombre de variable** que recibe `--contrasena-env` (no hay bandera que acepte la contraseña), así que el nombre lo elige quien opera; el convenio del piloto es `LATAM_CLAVE_DEMO`. Es obligatoria para `--sembrar` y para `crear`, y es un secreto que nunca va al repositorio. |
+| 16 | `TITULAR_DSN` | Solo para el aprovisionamiento | — | DSN del **rol confiable** para el registro de operadores (`public.registrar_operador(...)`) y para asignar el titular de unas pocas maletas. Lo leen **solo** `api/datos/usuarios.py` y `api/datos/titulares.py`; nunca el login del API (`api_app`). Sin él, `usuarios.py` funciona para Auth pero avisa que el registro de `public.operador` no se actualizó, y `titulares.py` se detiene con `falta TITULAR_DSN`: es su única fuente de conexión. Es un secreto que nunca se versiona. |
+| 17 | `APLICAR_DSN` | Solo para aplicar el esquema | — | DSN del **rol confiable** (dueño de las migraciones o miembro de `service_role`) que aplican las migraciones. Lo lee **solo** `api/datos/aplicar_esquema.sh`, nunca por argumentos y nunca se imprime; sin él el script falla cerrado antes de conectar. Es un secreto de la terminal y jamás va al repositorio. |
+
+El pool de Postgres fija además, en el código y no por entorno, un
+`statement_timeout` de **5000 ms** por sentencia/transacción
+(`app/db/pool.py::TIEMPO_MAXIMO_SENTENCIA_MS`). Es deliberado que no exista una
+variable para desactivarlo: una consulta lenta se cancela y la ruta publica el
+error del catálogo en lugar de dejar la petición colgada.
+
+---
+
+## 2. Bases de datos: migraciones en orden
+
+Las migraciones viven en `api/migraciones/` y se aplican como propietario o
+miembro de `service_role`, **nunca** con el login del API (`api_app`). Cada
+archivo se aplica **una vez**, en el orden de esta lista: el número del nombre no
+siempre coincide con el orden de dependencia.
+
+| Orden | Archivo | Qué instala |
+|---|---|---|
+| 1 | `001_esquema.sql` | Esquema del corte: `vuelo`, `equipaje`, `evento_escaneo`, `incidencia`, `nodo`, `conexion`, `caso_busqueda`, `lote_importacion` y el esquema `interno`. |
+| 2 | `002_rls.sql` | RLS en todas las tablas de `public`, roles y políticas por rol (§8). |
+| 3 | `003_alerta.sql` | Tabla `alerta` y sus políticas por aeropuerto. |
+| 4 | `004_simulacion.sql` | Estado y replay de reloj de la simulación (§7.4). |
+| 5 | `005_puntaje_riesgo.sql` | Puntaje de riesgo opcional al corte. |
+| 6 | `006_consultas.sql` | Registro de consultas del Copiloto y sus funciones. |
+| 7 | `007_publicacion_riesgo.sql` | Publicación del riesgo y decisiones de visibilidad asociadas. |
+| 8 | `009_consulta_fuente_opcional.sql` | Reemplazo aditivo de `006`: permite `fuente: null` en los segmentos sin cita. **Va después de `006`** porque reemplaza su función de registro. |
+| 9 | `010_generador.sql` | Generador vivo de operaciones y la función única de avance (`avanzar_simulacion_generador`). |
+| 10 | `008_cron.sql` | Agenda `pg_cron`. **Va después de `010`**: requiere que exista `public.avanzar_simulacion_generador(...)`, `pg_cron` instalado y esta base como `cron.database_name`; si falta algo, falla cerrada y no deja objetos. |
+| 11 | `011_decision_alerta.sql` | Decisión humana de una alerta: catálogo de estado ampliado y auditoría de solo anexado. Va después de `003` y del estado publicado por las anteriores. |
+| 12 | `012_metricas_modelo.sql` | Auditoría de las métricas publicadas del modelo predictivo (`public.metricas_modelo`) y su única lectura acotada (`public.metricas_modelo_ultimas()`). Va **después de `011`**; depende solo de `001` y `002`, y consulta `003`/`005`/`007` únicamente si existen para informar la bandera `puntajes_legibles`. |
+| 13 | `013_perfil_vuelo.sql` | Perfil retrospectivo por vuelo del lote K-Means (`interno.perfil_vuelo`, clave `vuelo_id`, FK a `public.vuelo`, append-only) y su única lectura acotada (`public.perfil_vuelo_de(text)`). Va **después de `012`**; depende solo de `001` (esquema `interno` y `public.vuelo`) y no usa `seguridad.*` ni ninguna otra unidad. |
+| 14 | `014_operador_asignacion.sql` | Registro de operadores (`public.operador`), las columnas del reparto (`alerta.asignada_a`/`asignada_en`), el alta `public.registrar_operador(uuid, text, boolean)`, el despacho `public.asignar_alertas(integer)` y su activación `public.activar_cron_asignacion()`. Va **después de `008`** porque reutiliza `public.cron_identidad_confiable(text)`; **no agenda nada** al aplicarse. |
+| 15 | `015_detector_alertas.sql` | Detector derivado del flujo de eventos: reemplaza la entrada de generación de `010` (que deja de crear casos y alertas), instala `public.detectar_alertas()` con sus reglas, cupos 3/6 y deduplicación, más su activación `public.activar_cron_deteccion()`. Va **después de `010`** y de `011`; **no agenda nada** al aplicarse. |
+| 16 | `016_nombre_zona.sql` | `seguridad.nombre_zona(text, text)` (`security definer`: una fila por consulta, nunca el catálogo) para que el canal de pasajeros nombre la zona de su última lectura, con `EXECUTE` para `api_app` y revocada a `public`. Va **después de `002`** y, por posición en la cadena, **después de `015`**: se apoya en `seguridad.equipaje_visible(text)` y `seguridad.corte_utc()` de `002` y no usa objetos de `015`. |
+
+Comprobaciones antes de aplicar:
+
+- El rol de conexión del API (`api_app`) no debe poder aplicar migraciones; se
+  usa el propietario o `service_role` desde fuera del proceso web (§8).
+- `008_cron.sql` exige la extensión `pg_cron` disponible en la base; si el
+  proveedor no la tiene, se omite **esa** migración y el avance manual sigue
+  funcionando con la misma función de `010`.
+- Después de las migraciones se ejecuta el importador idempotente
+  (`api/datos/importar.py`), que no es una migración y nunca escribe en
+  `datasets/`.
+- `012_metricas_modelo.sql` no carga métricas: la tabla nace vacía y la llena el
+  publicador offline (`api/ml/publicar.py --metricas`) después de publicar el
+  puntaje. Mientras no haya un lote registrado, `GET /api/v1/modelo/metricas`
+  responde `404 NO_ENCONTRADO`; si la migración falta, responde
+  `503 DEPENDENCIA_NO_DISPONIBLE` (nunca ceros inventados).
+- `013_perfil_vuelo.sql` no carga perfiles: `interno.perfil_vuelo` nace vacía y
+  la llena el cargador offline desde el CSV que exporta `api/ml/kmeans.py
+  --exportar-destino`:
+
+  ```bash
+  # plan sin conexión: valida el archivo completo y no escribe nada
+  api/.venv/bin/python api/ml/cargar_perfiles.py --datos /tmp/perfil_vuelo.csv --seco
+
+  # carga real contra un Postgres desechable (nunca la base viva)
+  export PERFIL_VUELO_DSN="host=127.0.0.1 port=5432 dbname=latam_local user=lote_offline"
+  api/.venv/bin/python api/ml/cargar_perfiles.py --datos /tmp/perfil_vuelo.csv
+  ```
+
+  El DSN se toma **solo** de `PERFIL_VUELO_DSN` (no hay bandera que lo acepte),
+  `datasets/` es de solo lectura y la carga es idempotente
+  (`ON CONFLICT (vuelo_id) DO NOTHING`): repetir el archivo informa
+  `insertados: 0`. Un vuelo fuera del catálogo falla el archivo completo, sin
+  carga parcial. Mientras un vuelo no tenga perfil, `GET
+  /api/v1/vuelos/{vuelo_id}/perfil` responde `404 NO_ENCONTRADO` —el mismo que
+  para un vuelo inexistente—; si la migración falta, responde
+  `503 DEPENDENCIA_NO_DISPONIBLE`. El perfil es **retrospectivo**: no es un
+  puntaje de riesgo ni un insumo del Centinela (§6.1 de `AGENT.md`).
+
+---
+
+## 3. Imagen del contenedor: build, arranque y healthcheck (T27)
+
+Railway construye y ejecuta el servicio **desde este repositorio**: la imagen
+sale de `api/Dockerfile` con la raíz del repositorio como contexto, y el
+contexto lo recorta `.dockerignore`. No hay pasos manuales de build: la
+plataforma usa el `CMD` de la imagen como comando de arranque.
+
+```bash
+# build, desde la raíz del repositorio
+docker build -f api/Dockerfile -t latam-equipaje-api .
+
+# arranque local: PORT falso y sin DATABASE_URL (la salud no necesita base)
+docker run --rm -e PORT=8765 -e ENTORNO=demo -p 127.0.0.1:8765:8765 latam-equipaje-api
+```
+
+Contrato de arranque de la imagen:
+
+| Pieza | Valor | Nota |
+|---|---|---|
+| Comando | `uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1` | `PORT` es el que inyecta la plataforma; sin ella vale `8000` (`env.example`). **Un solo worker**: el estado del proceso (pool perezoso, verificador JWT y cubos de §8) es en memoria; se escala por réplicas, no por workers. |
+| Usuario | `10001:10001` (`servicio`), sin shell | El código y los datos quedan en solo lectura; el proceso no necesita escribir en disco. |
+| Directorio de trabajo | `/app/api` | `PYTHONPATH=/app/api` fija el paquete `app`; el arranque no depende del `cwd`. |
+| Healthcheck | **`/api/v1/salud`** (`GET`, sin token, sin base) | Responde `200` con el sobre de cinco claves (`ok`, `datos`, `error`, `meta`, `avisos`); es la ruta que debe configurarse como *healthcheck path* en Railway. Las rutas de datos fallan cerradas con `503 DEPENDENCIA_NO_DISPONIBLE` si falta la base, así que **no** sirven de sonda. |
+| Dependencias | solo `[project].dependencies` de `api/pyproject.toml` | Se resuelven e instalan en una etapa de build; nunca los extras de prueba (`pruebas` → `httpx`) ni `scikit-learn`/`pandas` (el servicio no entrena ni infiere, `AGENT.md` §6.1). El build falla si el `pyproject` llegara a pedirlos. |
+
+**Qué entra y qué no.** La imagen contiene el paquete `api/app/` y un único
+archivo de datos: `datasets/agentes/base_conocimiento.json`. Los CSV semilla,
+derivados, cuadernos, `web/`, `odd/`, `api/pruebas/`, `api/evaluacion/`,
+`api/ml/`, `api/migraciones/` y los entornos virtuales quedan fuera del contexto
+(`.dockerignore`).
+
+**La fuente del catálogo en la petición es la base, no la imagen.** Desde
+`api/migraciones/017_documento_conocimiento.sql` el catálogo de `AGENT.md` §6.2
+vive en `public.documento_conocimiento` y el servicio lo lee con la función
+acotada `public.documentos_conocimiento()` (`api/datos/DOCUMENTOS.md`). El JSON
+sigue viajando en la imagen porque es **la fuente versionada del lote** y porque
+sin `DATABASE_URL` el lector lo usa como camino explícito (pruebas unitarias y
+capa pura del evaluador); con `DATABASE_URL` **no se abre**. Consecuencias para
+este despliegue:
+
+- **El catálogo es un prerrequisito de datos, como la semilla.** Un servicio
+desplegado con la base aplicada y el catálogo sin cargar responde el fallo de
+carga documental en la primera consulta al Copiloto; no hay caída silenciosa al
+archivo. Se carga con `api/datos/cargar_documentos.py --directorio datasets`
+(`APLICACION.md` §3.2), que es idempotente.
+- La ruta del archivo sigue siendo la misma que resolvía el código antes
+(`api/app/routers/copiloto.py::RUTA_BASE_CONOCIMIENTO`, `parents[3]` desde
+`/app/api/app` ⇒ `/app/datasets/agentes/base_conocimiento.json`), así que la
+relación de directorios entre servicio, pruebas e imagen no cambia.
+- El chequeo directo sobre la imagen construida, **sin** base (lee el archivo):
+
+```bash
+docker run --rm --entrypoint python latam-equipaje-api -c "
+from app.routers.copiloto import RUTA_BASE_CONOCIMIENTO as R
+from app.servicios.documentos import cargar_base_conocimiento as c
+b = c(R); print(R, b.origen, len(b.documentos))"
+# /app/datasets/agentes/base_conocimiento.json archivo 8
+```
+
+Con `DATABASE_URL` en el entorno del contenedor, la misma llamada devuelve
+`origen` `almacen` y **no** toca el archivo: es el camino del despliegue real.
+
+**La imagen no lleva credenciales.** No hay `ARG`, `ENV` ni `COPY` con
+`DATABASE_URL`, claves de Supabase, `OPENCODE_GO_API_KEY` ni tokens: todas
+llegan por variables de entorno de Railway en tiempo de ejecución (§1).
+`.dockerignore` excluye `.env`, `.env.*`, `*.pem`, `*.key`, `*.keystore`,
+`.pi/` (incluido `.pi/mcp.json`) y los cuadernos, así que un archivo local con
+secretos no puede colarse en la imagen ni por accidente. Publicar la imagen en
+un registro no la convierte en almacén de secretos: la configuración viaja
+aparte.
+
+Comprobación local esperada (la que se ejecutó para esta unidad):
+
+```bash
+curl -sS -i http://127.0.0.1:8765/api/v1/salud    # 200 + sobre de cinco claves
+curl -sS -o /dev/null -w '%{http_code}\n' \
+  http://127.0.0.1:8765/api/v1/equipajes/BAG-000040/estado    # 401 NO_AUTENTICADO
+```
+
+Sin token, la ruta protegida responde `401 NO_AUTENTICADO` antes de abrir el
+pool, igual que sin `DATABASE_URL`: el rechazo de autenticación no depende de la
+base (§8).
+
+---
+
+## 4. Comprobaciones después de desplegar
+
+Con `$API` como URL pública del servicio:
+
+```bash
+# 1. Salud: responde sin token y sin base.
+curl -sS "$API/api/v1/salud"
+
+# 2. Preflight del front declarado en LATAM_ORIGENES_PERMITIDOS.
+curl -sS -i -X OPTIONS "$API/api/v1/copiloto/consultas" \
+  -H "Origin: $ORIGEN_DEL_FRONT" \
+  -H "Access-Control-Request-Method: POST" \
+  -H "Access-Control-Request-Headers: authorization, idempotency-key, content-type"
+
+# 3. Un origen no listado no debe recibir Access-Control-Allow-Origin.
+curl -sS -i "$API/api/v1/salud" -H "Origin: https://origen-no-listado.example"
+
+# 4. Cabeceras de endurecimiento en éxito y en error.
+curl -sS -I "$API/api/v1/salud"
+curl -sS -i "$API/api/v1/no-existe"
+
+# 5. Rutas de datos sin token: el contrato responde 401 antes de abrir el pool.
+curl -sS -i "$API/api/v1/rampa/ruta?origen=LIM01&destino=LIM06"
+```
+
+Resultados esperados:
+
+- `/salud` responde `200` con el sobre de cinco claves;
+- el preflight del origen listado responde `200` con
+  `Access-Control-Allow-Origin` **igual al origen**, los métodos
+  `GET, POST, OPTIONS`, las cabeceras `Authorization, Idempotency-Key,
+  If-None-Match, Content-Type` y `Access-Control-Max-Age: 600`;
+- un origen no listado no recibe ninguna cabecera `Access-Control-Allow-*`;
+- toda respuesta lleva `X-Content-Type-Options: nosniff` y
+  `Referrer-Policy: no-referrer`; con `ENTORNO=produccion`, además,
+  `Strict-Transport-Security: max-age=31536000; includeSubDomains`;
+- con `ENTORNO=produccion`, `/api/v1/docs` responde `404` y
+  `/api/v1/openapi.json` sigue disponible;
+- el what-if de rampa (`GET /api/v1/rampa/ruta`, `S12`) sin token responde
+  `401 NO_AUTENTICADO` con el sobre de cinco claves, no `503`: la
+  autenticación precede al almacén y la ruta nunca inventa una ruta A*.
+
+Un `503 DEPENDENCIA_NO_DISPONIBLE` en las rutas de datos indica despliegue
+(`DATABASE_URL` ausente, inalcanzable o con un login privilegiado), no un
+recurso inexistente: el mensaje está saneado a propósito y no describe la
+conexión.
