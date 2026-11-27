@@ -1,0 +1,29 @@
+{
+  "arrangement": "free",
+  "positions": {
+    "system": {
+      "x": 0,
+      "y": 15
+    },
+    "01-consola-operador.html": {
+      "x": 1520,
+      "y": 15
+    },
+    "02-panel-pasajero.html": {
+      "x": 3040,
+      "y": 15
+    },
+    "03-densidad-operativa.html": {
+      "x": 3510,
+      "y": 15
+    },
+    "04-minimalista.html": {
+      "x": 5030,
+      "y": 15
+    },
+    "05-acceso.html": {
+      "x": 6637,
+      "y": 0
+    }
+  }
+}

@@ -75,7 +75,7 @@ from app.servicios.copiloto_estado import componer_respuesta_mixta  # noqa: E402
 from app.servicios.documentos import (  # noqa: E402
     MARGEN_MINIMO,
     UMBRAL_SIMILITUD,
-    cargar_base_conocimiento,
+    cargar_base_conocimiento_archivo,
     recuperar,
 )
 from app.servicios.estado import EstadoEquipaje, Escaneo  # noqa: E402
@@ -130,7 +130,7 @@ def base_documental():
 
     global _BASE
     if _BASE is None:
-        _BASE = cargar_base_conocimiento(BASE_CONOCIMIENTO)
+        _BASE = cargar_base_conocimiento_archivo(BASE_CONOCIMIENTO)
     return _BASE
 
 

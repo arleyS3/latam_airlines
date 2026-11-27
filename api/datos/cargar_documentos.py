@@ -28,13 +28,24 @@ Modos (documentados también en ``--help``):
   con el archivo: número de documentos, presencia de ``DOC-001``…``DOC-005``,
   contenido documento a documento y huella canónica. Una carga parcial —o una
   fila editada a mano— deja de pasar inadvertida. También detecta un documento
-  **retirado del archivo**, porque el cargador nunca borra filas.
+  **retirado del archivo**, porque el cargador por omisión nunca borra filas.
+  Lee las tablas directamente: no ejecuta la función del API.
 - sin modo: carga el catálogo en **una transacción**. Cada documento usa su
   clave natural (``documento_id``) con ``INSERT … ON CONFLICT (documento_id) DO
-  UPDATE``; nunca se usa ``TRUNCATE`` ni borrado. Si la huella canónica del
-  contenido ya está en ``public.base_conocimiento`` se informa ``filas_nuevas=0``,
-  ``filas_actualizadas=0`` y ``estado=repetido`` y **no se escribe**; un
-  documento corregido se actualiza en su lugar y no se duplica.
+  UPDATE``; el camino por omisión **nunca borra**. La corrida compara el
+  conjunto de ``documento_id`` de la tabla con el del archivo: una huella igual
+  **no** certifica nada por sí sola. Si falta un documento, lo inserta; si
+  cambió, lo actualiza; si la tabla tiene filas que el archivo ya no contiene,
+  **no escribe nada**, informa ``estado=divergente`` con los ids que faltan y
+  los que sobran, y sale con código ``1``. La huella canónica solo se escribe
+  cuando la corrida converge.
+- ``--reparar``: la carga que converge. Hace lo mismo y además **elimina** las
+  filas que el archivo ya no contiene, en la **misma** transacción: un fallo
+  deja la tabla como estaba. Es la única vía que borra y es opt-in.
+
+Un mismo contenido, con la tabla igual al archivo, informa ``filas_nuevas=0``,
+``filas_actualizadas=0``, ``filas_eliminadas=0`` y ``estado=repetido`` y **no
+escribe**; un documento corregido se actualiza en su lugar y no se duplica.
 
 La validación del catálogo es la de §6.2 y **no** se reimplementa aquí: se
 reutiliza ``app.servicios.documentos.cargar_base_conocimiento_archivo``, el
@@ -58,6 +69,7 @@ Uso local (nunca contra una base viva desde este repositorio)::
     python api/datos/cargar_documentos.py --directorio datasets --seco
     python api/datos/cargar_documentos.py --directorio datasets --verificar
     python api/datos/cargar_documentos.py --directorio datasets
+    python api/datos/cargar_documentos.py --directorio datasets --reparar
 
 Ver ``api/datos/DOCUMENTOS.md`` para el contrato operativo y
 ``api/datos/APLICACION.md`` §3 para el orden del despliegue.
@@ -87,7 +99,6 @@ from app.servicios.documentos import (  # noqa: E402
     BaseConocimiento,
     Documento,
     ErrorBaseConocimiento,
-    base_conocimiento_del_almacen,
     cargar_base_conocimiento_archivo,
     dsn_del_almacen,
 )
@@ -127,6 +138,10 @@ on conflict (documento_id) do update
        fuente_url             = excluded.fuente_url
 """
 
+#: Retirada de las filas que el archivo ya no contiene. Solo se ejecuta con
+#: ``--reparar``; el cargador por omisión nunca borra.
+SQL_BORRAR_SOBRANTES = f"delete from {TABLA} where documento_id = any(%s)"
+
 
 class ErrorCatalogo(RuntimeError):
     """Falla de lectura, validación o base de datos; la reporta el CLI."""
@@ -152,11 +167,33 @@ class Lote:
 
 @dataclass(frozen=True)
 class Carga:
-    """Resultado de una corrida de carga sobre la tabla."""
+    """Resultado de una corrida de carga sobre la tabla.
+
+    ``estado`` es el resultado observado, no una etiqueta fija:
+
+    - ``nuevo`` / ``actualizado`` / ``mixto``: la corrida escribió altas, cambios
+      o ambas cosas, y la tabla quedó igual al archivo;
+    - ``reparado``: además eliminó filas que el archivo ya no contiene
+      (``--reparar``) y la tabla quedó igual al archivo;
+    - ``metadatos``: solo cambiaron los metadatos del catálogo;
+    - ``repetido``: no había nada que escribir;
+    - ``divergente``: la tabla y el archivo no tienen el mismo conjunto de
+      ``documento_id`` y la corrida **no escribió nada**; ``faltantes`` y
+      ``sobrantes`` dicen qué ids las separan.
+    """
 
     nuevas: int
     actualizadas: int
+    eliminadas: int
     estado: str
+    faltantes: tuple[str, ...] = ()
+    sobrantes: tuple[str, ...] = ()
+
+    @property
+    def converge(self) -> bool:
+        """¿La tabla quedó igual al archivo después de la corrida?"""
+
+        return self.estado != "divergente"
 
 
 # ---------------------------------------------------------------------------
@@ -268,23 +305,80 @@ def _leer_firmas(cursor) -> dict[str, tuple[object, ...]]:
     return {fila[0]: tuple(fila[1:]) for fila in cursor.fetchall()}
 
 
+def _leer_huella(cursor) -> str | None:
+    """Huella canónica guardada del catálogo, o ``None`` si no hay fila base."""
+
+    cursor.execute(
+        f"select huella_sha256 from {TABLA_BASE} where base_id = %s",
+        (BASE_ID,),
+    )
+    fila = cursor.fetchone()
+    return None if fila is None else fila[0]
+
+
 def _filas(lote: Lote, documentos: list[Documento]) -> list[tuple[object, ...]]:
     return [(documento.documento_id, *_firma(documento)) for documento in documentos]
 
 
-def cargar(conexion: psycopg.Connection, lote: Lote) -> Carga:
-    """Carga el catálogo en la transacción en curso; nunca duplica ni borra."""
+def cargar(
+    conexion: psycopg.Connection,
+    lote: Lote,
+    *,
+    reparar: bool = False,
+) -> Carga:
+    """Carga el catálogo en la transacción en curso y dice qué consiguió.
+
+    Una huella igual **no** certifica nada por sí sola: el éxito exige que el
+    conjunto de ``documento_id`` de la tabla coincida con el del archivo.
+
+    - Sin ``reparar``: inserta lo que falta y actualiza lo que cambió, pero si
+      la tabla tiene filas que el archivo ya no contiene **no escribe nada** y
+      devuelve ``divergente`` con los ids que separan a los dos conjuntos. La
+      huella no se toca: no puede certificar una tabla que no es el archivo.
+    - Con ``reparar``: además elimina esas filas, en la **misma** transacción,
+      de modo que un fallo deja la tabla como estaba.
+
+    En ambos caminos la huella solo se escribe cuando la corrida converge.
+    """
 
     with conexion.cursor() as cursor:
-        cursor.execute(
-            f"select huella_sha256 from {TABLA_BASE} where base_id = %s",
-            (BASE_ID,),
-        )
-        fila = cursor.fetchone()
-        if fila is not None and fila[0] == lote.huella:
-            # Mismo contenido ya cargado: se informa 0 y no se escribe nada.
-            return Carga(0, 0, "repetido")
+        huella_almacen = _leer_huella(cursor)
+        existentes = _leer_firmas(cursor)
+        ids_archivo = {documento.documento_id for documento in lote.documentos}
+        faltantes = tuple(sorted(ids_archivo - set(existentes)))
+        sobrantes = tuple(sorted(set(existentes) - ids_archivo))
+        actualizadas = [
+            documento
+            for documento in lote.documentos
+            if documento.documento_id in existentes
+            and existentes[documento.documento_id] != _firma(documento)
+        ]
+        nuevas = [
+            documento
+            for documento in lote.documentos
+            if documento.documento_id in faltantes
+        ]
 
+        if sobrantes and not reparar:
+            # Nada se escribe: insertar aquí dejaría la tabla igual de divergente
+            # y la huella no puede certificar un conjunto que no es el archivo.
+            return Carga(
+                0,
+                0,
+                0,
+                "divergente",
+                faltantes=faltantes,
+                sobrantes=sobrantes,
+            )
+
+        sin_cambios = not faltantes and not sobrantes and not actualizadas
+        if sin_cambios and huella_almacen == lote.huella:
+            # Mismo contenido y misma tabla: se informa 0 y no se escribe nada.
+            return Carga(0, 0, 0, "repetido")
+
+        pendientes = [*nuevas, *actualizadas]
+        # La fila base va primero: es la clave a la que apunta la FK de los
+        # documentos.
         cursor.execute(
             SQL_UPSERT_BASE,
             (
@@ -296,29 +390,22 @@ def cargar(conexion: psycopg.Connection, lote: Lote) -> Carga:
                 lote.huella,
             ),
         )
-
-        existentes = _leer_firmas(cursor)
-        nuevas = [documento for documento in lote.documentos
-                  if documento.documento_id not in existentes]
-        actualizadas = [
-            documento
-            for documento in lote.documentos
-            if documento.documento_id in existentes
-            and existentes[documento.documento_id] != _firma(documento)
-        ]
-        pendientes = [*nuevas, *actualizadas]
         if pendientes:
             cursor.executemany(SQL_UPSERT_DOCUMENTO, _filas(lote, pendientes))
+        if reparar and sobrantes:
+            cursor.execute(SQL_BORRAR_SOBRANTES, (list(sobrantes),))
 
-    if not nuevas and not actualizadas:
-        # Solo cambiaron los metadatos del catálogo (nombre, versión, tipo o
-        # descripción): la fila base se actualizó y ningún documento cambió.
-        return Carga(0, 0, "metadatos")
+    if reparar and sobrantes:
+        return Carga(len(nuevas), len(actualizadas), len(sobrantes), "reparado")
     if nuevas and actualizadas:
-        return Carga(len(nuevas), len(actualizadas), "mixto")
+        return Carga(len(nuevas), len(actualizadas), 0, "mixto")
     if nuevas:
-        return Carga(len(nuevas), 0, "nuevo")
-    return Carga(0, len(actualizadas), "actualizado")
+        return Carga(len(nuevas), 0, 0, "nuevo")
+    if actualizadas:
+        return Carga(0, len(actualizadas), 0, "actualizado")
+    # Solo cambiaron los metadatos del catálogo (nombre, versión, tipo o
+    # descripción): ningún documento cambió y la huella se actualizó.
+    return Carga(0, 0, 0, "metadatos")
 
 
 # ---------------------------------------------------------------------------
@@ -336,15 +423,15 @@ def plan(directorio: Path) -> int:
     return 0
 
 
-def cargar_desde_disco(directorio: Path) -> int:
-    """Carga el catálogo en una transacción, con huella canónica idempotente."""
+def cargar_desde_disco(directorio: Path, reparar: bool = False) -> int:
+    """Carga el catálogo en una transacción; ``reparar`` converge la tabla."""
 
     lote = leer(directorio)
     dsn = dsn_desde_entorno()
     conexion = conectar(dsn)
     try:
         with conexion.transaction():
-            carga = cargar(conexion, lote)
+            carga = cargar(conexion, lote, reparar=reparar)
     except psycopg.Error as exc:
         raise ErrorCatalogo(ocultar(str(exc), dsn)) from None
     finally:
@@ -355,19 +442,41 @@ def cargar_desde_disco(directorio: Path) -> int:
         f"{SEPARADOR}documentos={lote.cuenta}"
         f"{SEPARADOR}filas_nuevas={carga.nuevas}"
         f"{SEPARADOR}filas_actualizadas={carga.actualizadas}"
+        f"{SEPARADOR}filas_eliminadas={carga.eliminadas}"
         f"{SEPARADOR}estado={carga.estado}{SEPARADOR}huella={lote.huella}"
     )
     print(
         f"catalogo{SEPARADOR}documentos={lote.cuenta}"
         f"{SEPARADOR}filas_nuevas={carga.nuevas}"
         f"{SEPARADOR}filas_actualizadas={carga.actualizadas}"
-        f"{SEPARADOR}estado=completo"
+        f"{SEPARADOR}filas_eliminadas={carga.eliminadas}"
+        f"{SEPARADOR}estado={'completo' if carga.converge else 'divergente'}"
     )
+    if not carga.converge:
+        # El motivo va por `stderr` y nombra los ids: sin ellos, el operador no
+        # sabe qué reparar. Nada se escribió en este camino.
+        detalle = []
+        if carga.faltantes:
+            detalle.append("faltan=" + ",".join(carga.faltantes))
+        if carga.sobrantes:
+            detalle.append("sobran=" + ",".join(carga.sobrantes))
+        print(
+            f"error{SEPARADOR}{lote.archivo}{SEPARADOR}la tabla y el archivo no "
+            "tienen los mismos documentos ("
+            + "; ".join(detalle)
+            + "); no se escribió nada: vuelve a cargar con --reparar",
+            file=sys.stderr,
+        )
+        return 1
     return 0
 
 
 def verificar(directorio: Path) -> int:
-    """``--verificar``: solo lee y compara la tabla con el archivo."""
+    """``--verificar``: solo lee y compara la tabla con el archivo.
+
+    Lee las tablas directamente (``SELECT`` del rol confiable), sin ejecutar la
+    función del API: el cargador no necesita ese privilegio.
+    """
 
     lote = leer(directorio)
     dsn = dsn_desde_entorno()
@@ -375,35 +484,22 @@ def verificar(directorio: Path) -> int:
     try:
         with conexion.transaction():
             with conexion.cursor() as cursor:
-                cursor.execute(f"select count(*) from {TABLA}")
-                en_tabla = cursor.fetchone()[0]
-                cursor.execute(
-                    f"select huella_sha256 from {TABLA_BASE} where base_id = %s",
-                    (BASE_ID,),
-                )
-                fila = cursor.fetchone()
-                huella_almacen = fila[0] if fila else None
-            try:
-                almacen = base_conocimiento_del_almacen(conexion)
-            except ErrorBaseConocimiento:
-                almacen = None
+                huella_almacen = _leer_huella(cursor)
+                guardados = _leer_firmas(cursor)
     except psycopg.Error as exc:
         raise ErrorCatalogo(f"no se pudo verificar: {ocultar(str(exc), dsn)}") from None
     finally:
         conexion.close()
 
-    del_archivo = lote.documentos
-    guardados = {} if almacen is None else dict(almacen.documentos)
-
+    en_tabla = len(guardados)
     requeridos_archivo = sum(
         1 for requerido in IDS_REQUERIDOS if requerido in lote.base.documentos
     )
     requeridos_tabla = sum(1 for requerido in IDS_REQUERIDOS if requerido in guardados)
     coincidentes = sum(
         1
-        for documento in del_archivo
-        if documento.documento_id in guardados
-        and guardados[documento.documento_id].como_dict() == documento.como_dict()
+        for documento in lote.documentos
+        if guardados.get(documento.documento_id) == _firma(documento)
     )
 
     conforme = True
@@ -452,13 +548,20 @@ def construir_parser() -> argparse.ArgumentParser:
             "escribir; --verificar solo lee (transacción READ ONLY) y compara "
             "documentos, requeridos, contenido y huella con la tabla; sin modo "
             "carga el catálogo en una transacción con ON CONFLICT (documento_id) "
-            "DO UPDATE y huella canónica del JSON: repetir la carga del mismo "
-            "contenido informa filas_nuevas=0, filas_actualizadas=0 y "
-            "estado=repetido sin escribir, y un documento corregido se actualiza "
-            "en su lugar (nunca se duplica ni se borra). estado=nuevo es una "
-            "carga inicial, actualizado una corrección de documentos, mixto las "
-            "dos cosas y metadatos una corrección de solo nombre, versión, tipo "
-            "o descripción. Un catálogo inválido "
+            "DO UPDATE y huella canónica del JSON; --reparar carga y además "
+            "elimina las filas que el archivo ya no contiene, en la misma "
+            "transacción. Una huella igual NO certifica la carga por sí sola: la "
+            "corrida compara el conjunto de documento_id de la tabla con el del "
+            "archivo. Si la tabla tiene filas que el archivo no tiene y no se "
+            "pasó --reparar, no se escribe nada, el estado es divergente y sale "
+            "con código 1 nombrando los ids que faltan y los que sobran; la "
+            "huella no se toca. Sin divergencia, estado=nuevo es una carga "
+            "inicial, actualizado una corrección de documentos, mixto las dos "
+            "cosas, metadatos una corrección de solo nombre, versión, tipo o "
+            "descripción, reparado una corrida con --reparar que retiró filas, y "
+            "repetido una corrida sin nada que escribir. El resumen informa "
+            "estado=completo solo cuando los conjuntos coinciden. Un catálogo "
+            "inválido "
             "(id duplicado, documento requerido ausente, campo malformado) se "
             "rechaza ANTES de conectar y no deja nada escrito. La conexión se "
             "toma solo de la variable de entorno DATABASE_URL (AGENT.md §3): no "
@@ -492,6 +595,15 @@ def construir_parser() -> argparse.ArgumentParser:
             "de la tabla con el archivo y no escribe"
         ),
     )
+    modo.add_argument(
+        "--reparar",
+        action="store_true",
+        help=(
+            "carga y converge: además elimina las filas que el archivo ya no "
+            "contiene, en una sola transacción; sin esta bandera la carga nunca "
+            "borra y una fila sobrante deja la corrida en divergente (código 1)"
+        ),
+    )
     return parser
 
 
@@ -503,7 +615,7 @@ def main(argv: list[str] | None = None) -> int:
             return plan(directorio)
         if argumentos.verificar:
             return verificar(directorio)
-        return cargar_desde_disco(directorio)
+        return cargar_desde_disco(directorio, reparar=argumentos.reparar)
     except (ErrorCatalogo, ErrorBaseConocimiento) as exc:
         print(f"error{SEPARADOR}{ARCHIVO_RELATIVO.as_posix()}{SEPARADOR}{exc}",
               file=sys.stderr)

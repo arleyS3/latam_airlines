@@ -190,8 +190,13 @@ api/ml/.venv/bin/python api/ml/publicar.py --metricas
 Reglas del comando:
 
 - El DSN se lee **solo** de `PUNTAJE_RIESGO_DSN`. No hay bandera que lo acepte,
-  nunca se imprime y los errores de conexión y de SQL se sanean. Apunte a un
-  Postgres **local desechable**: nunca a la base viva del API.
+  nunca se imprime y los errores de conexión y de SQL se sanean. La regla es **no
+  reutilizar la conexión del API**: se niega cuando el destino tiene el mismo
+  host normalizado, puerto, base y usuario que `DATABASE_URL`, y **permite la
+  misma base con un rol propio** (el flujo de `api/datos/APLICACION.md` §3.3). Un
+  destino que no se puede comparar también se niega, nombrando el motivo, y sin
+  `DATABASE_URL` en la terminal la guarda queda inerte. Detalle y mensajes:
+  `api/ml/publicar.py`.
 - `--seco` calcula el lote y no conecta; los campos de escritura salen en
   `null` y `escrituras` en `0`.
 - `--metricas` es **opt-in**: agrega la auditoría del lote en
@@ -333,3 +338,64 @@ compartido de lectura, `ETag`/`304`, `404 NO_ENCONTRADO` mientras no haya lote
 publicado y **ningún** dato por fila —ni maletas, ni puntajes individuales, ni
 umbrales de equipajes—. `pasajero` recibe `403 SIN_PERMISO` antes de abrir
 conexión y la función acotada también le devuelve `NULL`.
+
+### 8.1 Artefacto portable y cargador del despliegue (`T4`)
+
+`012` no carga métricas y el publicador offline no siempre corre con la conexión
+del despliegue. Para que un despliegue publique la auditoría **sin** darle al
+lote la base viva, `api/ml/publicar.py` emite un artefacto y
+`api/ml/cargar_metricas.py` lo aplica —la misma forma que `api/ml/kmeans.py` +
+`api/ml/cargar_perfiles.py`—:
+
+```bash
+# 1) en el entorno del lote: publica contra SU almacén y emite el artefacto
+export PUNTAJE_RIESGO_DSN="host=127.0.0.1 port=5432 dbname=latam_lote user=lote_offline"
+api/ml/.venv/bin/python api/ml/publicar.py --metricas --exportar-destino /tmp/metricas_modelo.json
+
+# 2) en el despliegue: plan y carga con su propio DSN
+api/.venv/bin/python api/ml/cargar_metricas.py --datos /tmp/metricas_modelo.json --seco
+export METRICAS_MODELO_DSN="$DSN_CONFIABLE"
+api/.venv/bin/python api/ml/cargar_metricas.py --datos /tmp/metricas_modelo.json
+```
+
+- **Formato del artefacto (JSON, marca `metricas_modelo/1`).** Es una
+transferencia tipada, no una tabla de texto: un objeto con las columnas de
+`public.metricas_modelo` que el lote puede declarar —`modelo`, `version_modelo`,
+`umbral`, `particion`, `filas_entrenamiento`, `filas_validacion`, `filas_prueba`,
+`f2_validacion`, `ap_validacion`, `puntajes_publicados` y
+`evidencias_registradas`— más la marca del formato. No viaja `calculado_en` (lo
+fija el disparador del destino) ni `puntajes_legibles` (lo calcula la función
+acotada del destino), y **no viaja ni una fila**: ni `equipaje_id`, ni
+`vuelo_id`, ni un puntaje individual. `--exportar-destino` nunca sobrescribe un
+archivo existente sin `--forzar` y se niega a escribir dentro de `datasets/`.
+- **El cargador no adivina el destino.** Lee el DSN **solo** de
+`METRICAS_MODELO_DSN`; nunca de `DATABASE_URL`, que solo se nombra para decir
+que no se usa. Sin esa variable sale con código `3` y no escribe.
+- **Valida completo antes de conectar.** Marca del formato, claves exactas
+(ninguna de más), catálogo `SVM-RBF-C0.1`/`prueba`, formato de la versión,
+umbral finito, F2 y AP en `[0, 1]`, filas positivas y `evidencias_registradas <=
+puntajes_publicados` (los mismos `CHECK` de `012`). Un artefacto fuera de
+contrato sale con código `2` y **no deja ninguna fila**.
+- **Una transacción e idempotencia.** Un único `INSERT … ON CONFLICT (modelo,
+version_modelo, particion, umbral) DO NOTHING`; repetir la carga informa
+`insertados: 0` y no reescribe `calculado_en`. Si el destino no tiene `012`, el
+cargador lo dice (`aplique 012_metricas_modelo.sql antes de cargar el artefacto`)
+y no escribe: un despliegue incompleto no se convierte en «no hay métricas».
+- **Qué es la publicación vigente.** `calculado_en` lo pone el servidor al
+insertar y `metricas_modelo_ultimas()` sirve la fila de `calculado_en` más
+reciente (`order by calculado_en desc, metrica_id desc`): el **último lote
+cargado**, no uno arbitrario. El resumen del cargador publica esa fila en
+`vigente` y dice si es la del artefacto cargado (`es_la_publicacion_vigente`),
+así que recargar un lote anterior no reordena nada y el resumen lo declara.
+- **Los conteos son del almacén del lote**, no del despliegue: el artefacto
+describe lo que el publicador observó donde publicó. La bandera
+`puntajes_legibles` se calcula en el despliegue con sus propias tablas de
+puntaje, así que puede seguir en `false` aunque el lote declare puntajes
+publicados. No se inventa disponibilidad al cargar métricas.
+- **Antes y después, sin conducta intermedia.** Antes de la carga,
+`GET /api/v1/modelo/metricas` responde `404 NO_ENCONTRADO`; después, `200` con
+el lote cargado. El cargador escribe una fila de auditoría: no cambia el código
+de la ruta ni su contrato.
+- Pruebas: `api/pruebas/ml/test_cargar_metricas.py` (ruta `404` → carga →
+`200`, idempotencia, vigencia, artefacto fuera de contrato, DSN ausente y
+migración ausente, sobre el Postgres 16 desechable del arnés).

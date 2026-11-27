@@ -89,7 +89,7 @@ from app.servicios.copiloto import (  # noqa: E402  (import tras fijar sys.path)
     validar_peticion,
 )
 from app.servicios.documentos import (  # noqa: E402
-    cargar_base_conocimiento,
+    cargar_base_conocimiento_archivo,
     normalizar,
     recuperar,
 )
@@ -98,7 +98,7 @@ AHORA = datetime(2026, 7, 1, 17, 36, tzinfo=timezone.utc)
 
 
 def base_semilla():
-    return cargar_base_conocimiento(BASE_CONOCIMIENTO)
+    return cargar_base_conocimiento_archivo(BASE_CONOCIMIENTO)
 
 
 def base_minima(raiz: Path):
@@ -121,7 +121,7 @@ def base_minima(raiz: Path):
         ),
         encoding="utf-8",
     )
-    return cargar_base_conocimiento(ruta)
+    return cargar_base_conocimiento_archivo(ruta)
 
 
 class CasoBaseTemporal(unittest.TestCase):

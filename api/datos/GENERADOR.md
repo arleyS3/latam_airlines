@@ -323,9 +323,20 @@ La verdad del simulador (§14) tiene además su propio bloque: una verdad por
 maleta fabricada, la forma exacta del `jsonb` comparada contra los hechos del
 mismo acto (ciclo de seis etapas, vuelo y aeropuertos, incidencia declarada),
 determinismo entre dos bases, el **control** de que cada alerta derivada por
-`public.detectar_alertas()` queda clasificada por la verdad (real o falso
-positivo, sin resto y sin falsos positivos sin explicar), que un error después de
-generar no deja ni hecho ni verdad a medias, y que reaplicar `018` es seguro.
+`public.detectar_alertas()` queda clasificada por la verdad (con o sin incidencia
+fabricada, sin resto y sin falsos positivos sin explicar), que el clasificador **ve**
+una incidencia declarada (una verdad siempre `null` no puede pasar: se muta la
+verdad de una maleta alertada y el ramo `CON_INCIDENCIA_FABRICADA` debe contar
+exactamente 1), que un
+error después de generar no deja ni hecho ni verdad a medias, que reaplicar `018`
+es seguro, que la migración **no contiene DDL** y que `api_app` no puede leer la
+tabla.
+
+La verdad retroactiva tiene su propia base (`latam_generador_tardia`): se prepara
+**sin** `018`, se fabrica operación real y se derivan alertas, y solo entonces se
+aplica `018` sobre ese mismo estado —el de la base del piloto—. El caso exige que
+ninguna maleta ni alerta anterior quede sin verdad, que la reconstrucción
+reproduzca los hechos guardados y que las tablas ajenas no cambien de huella.
 
 La base es un Postgres 16 desechable en Docker (`--network none`, sin puertos, sin
 credenciales); se omite con motivo explícito si no hay Docker o la imagen local, y
@@ -335,23 +346,27 @@ nunca escribe en el árbol de trabajo.
 
 `018_verdad_simulacion.sql` hace que el generador escriba, en la **misma
 transacción** que fabrica el hecho, una etiqueta por maleta en
-`interno.verdad_simulacion` (`001_esquema.sql:314`). Es la única escritura de esa
-tabla en el repositorio: no hay `verdad_simulacion.csv` en `datasets/`, no hay
-cargador, y el API no puede leerla (`interno` está revocado para `api_app` desde
-`001_esquema.sql`).
+`interno.verdad_simulacion` (`001_esquema.sql:314`), y que el backfill de la misma
+migración reconstruya la de lo que ya se había fabricado antes de ella. Es la
+única escritura de esa tabla en el repositorio: no hay `verdad_simulacion.csv` en
+`datasets/`, no hay cargador, y el API no puede leerla (`interno` está revocado
+para `api_app` desde `001_esquema.sql`; `has_schema_privilege('api_app',
+'interno', 'USAGE')` y `has_table_privilege(…, 'SELECT')` son ambos `false`, y
+una prueba lo fija).
 
 ### 14.1 Forma de una fila
 
 | Columna | Contenido |
 |---|---|
 | `equipaje_id` | Clave primaria: la maleta fabricada (`BAG-9…`). No se reescribe nunca (`on conflict (equipaje_id) do nothing`), así que la verdad de una fila que ya existía —la semilla, un canario— no se pisa. |
-| `verdad` | Lo que el generador fabricó para esa maleta (§14.1). |
-| `generado_en` | `now()` de la transacción que fabricó el hecho. |
+| `verdad` | Lo que se sabe de esa maleta: fabricado en vivo o reconstruido de los hechos (§14.1.1). |
+| `generado_en` | `now()` de la transacción que **escribió la fila**. Para `fuente = 'GENERADOR'` coincide con la fabricación; para `fuente = 'RECONSTRUCCION'` es el instante del backfill, no el del hecho (§14.1.1). |
 
-`verdad` es un `jsonb` con exactamente cinco claves:
+`verdad` es un `jsonb` con exactamente seis claves:
 
 ```json
 {
+  "fuente": "GENERADOR",
   "vuelo_id": "VUE-92612010030",
   "origen": "SCL",
   "destino": "LIM",
@@ -373,36 +388,97 @@ cargador, y el API no puede leerla (`interno` está revocado para `api_app` desd
 }
 ```
 
+- `fuente` dice quién escribió la fila: `GENERADOR` (registro vivo, §14.1.1) o
+  `RECONSTRUCCION` (backfill, §14.1.1). Nunca se mezclan sin decirlo.
 - `ciclo` son las seis lecturas `CONFIRMADO` del ciclo canónico de §5, **en el
   orden canónico**, con el instante, el nodo y el aeropuerto que el generador
   insertó. Los instantes se escriben en UTC (`YYYY-MM-DDTHH:MM:SSZ`) para que el
   `jsonb` no dependa del `TimeZone` de la sesión: dos historias idénticas producen
   la misma verdad byte a byte.
-- `incidencia` vale `null` cuando el generador no fabricó ninguna, o
+- `incidencia` vale `null` cuando no hay incidencia fabricada, o
   `{"incidencia_id": "INC-9…", "tipo_incidencia": "NO_ENTREGADO_EN_PLAZO",
-  "fecha_reporte_utc": "…"}` cuando sí (3,2 % de las maletas, §5).
+  "fecha_reporte_utc": "…"}` cuando la hay (3,2 % de las maletas, §5).
 
 No se escribe nada más: la verdad no repite el vuelo entero, ni las políticas
 RLS, ni los cupos, ni el `estado_incidencia` —ese estado lo muta el barrido de
-§4, no es lo que se fabricó—. Los valores salen de las **mismas variables** con
-las que el generador inserta los hechos, así que hecho y verdad no pueden
-divergir: si la transacción revierte, no quedan hechos sin verdad ni verdad sin
-hecho.
+§4, no es lo que se fabricó—.
+
+### 14.1.1 Dos clases de fidelidad, nunca intercambiables
+
+La tabla tiene dos productores y cada fila declara cuál fue (`verdad->>'fuente'`):
+
+| `fuente` | Quién la escribe | Qué es | Cuánto vale |
+|---|---|---|---|
+| `GENERADOR` | `public.avanzar_simulacion_generador`, en la misma transacción que el hecho | **registro de fabricación**: las mismas variables con las que se insertaron el vuelo, el ciclo y la incidencia | hecho y verdad no pueden divergir: si la transacción revierte no queda ninguno de los dos, y el valor no depende de lo que después se lea |
+| `RECONSTRUCCION` | el backfill de `018`, una vez por base | **lectura de los hechos guardados**: `public.equipaje`, `public.vuelo`, `public.evento_escaneo` y `public.incidencia` | tan correcta como esos hechos **tales como estaban al aplicar `018`**, y nada más |
+
+La reconstrucción es una **foto**, no un seguimiento: se toma en el instante en que
+`018` se aplica y no se vuelve a mirar. Los cambios posteriores en
+`public.evento_escaneo` o en `public.incidencia` **no se rastrean**, y reaplicar
+`018` tampoco refresca nada (`on conflict (equipaje_id) do nothing`). Una fila
+`RECONSTRUCCION` puede por tanto quedar **desactualizada** respecto de los hechos
+—y solo `api/pruebas/generador_db/` lo detecta, comparándola con ellos—; para
+medir sobre una fila así hay que volver a leer los hechos o volver a
+reconstruirla desde cero, no confiar en la etiqueta vieja.
+
+El backfill existe porque la base del piloto generó con `015`: al aplicar `018`
+sus maletas ya estaban fabricadas y nadie las había etiquetado. Fallar cerrado
+habría dejado `018` inaplicable justo donde más importa, así que la migración
+rellena lo que falta y **declara la procedencia**. Dos reglas de uso:
+
+- El backfill **no pisa** una fila existente (`on conflict (equipaje_id) do
+  nothing`): la verdad de la semilla, el canario y todo lo que el generador haya
+  escrito en vivo se conserva intacto.
+- Ninguna medición de calidad del detector debe mezclar las dos clases sin
+  decirlo: una reconstrucción no prueba que el generador decidiera eso, prueba que
+  los hechos guardados lo decían al aplicar `018`. El ejemplo de §14.2 devuelve
+  `fuente` justamente para que una consulta copiada no las mezcle en silencio.
+
+**Lo que el backfill no puede conocer, y por eso no lo inventa:**
+
+| No conocido | Qué escribe | Qué cuesta |
+|---|---|---|
+| Si una maleta sin fila en `public.incidencia` no tuvo incidencia fabricada, o la tuvo y se borró después | `incidencia: null` | un borrado posterior se lee como «no hubo incidencia»: el clasificador llamaría falso positivo a una alerta cuya incidencia existió. Vale lo que valga `public.incidencia`. |
+| El instante de fabricación de la verdad | nada: no hay campo para él, y `generado_en` queda con el `now()` del backfill | para las filas `RECONSTRUCCION`, `generado_en` ya **no** dice cuándo se fabricó el hecho, solo cuándo se escribió la etiqueta: no sirve para ordenar la operación vieja ni para auditar cuándo se supo cada cosa. |
+| El orden en que se fabricaron las lecturas | el orden almacenado, `(fecha_hora_utc, evento_id)` | si una fila de `evento_escaneo` se hubiera re-datado a mano, la reconstrucción lo registra como si se hubiera fabricado así. El generador fabrica instantes estrictamente crecientes, así que en una base sin manos coincide con el ciclo canónico. |
+| Si el `ciclo` era de seis etapas | las etapas que existan (puede quedar `[]`) | la reconstrucción describe los hechos, no la intención: una maleta con menos lecturas reconstruye las que hay, y el hueco no se rellena. |
+
+**«No hay verdad sin hecho» está garantizado por el camino, no por el esquema.**
+No hay clave foránea de `interno.verdad_simulacion` a `public.equipaje` (añadirla
+sería DDL, y la migración no lleva ninguna). Las dos escrituras —el generador y
+el backfill— solo seleccionan maletas que existen, así que por los caminos reales
+la verdad siempre tiene hecho. Pero una maleta insertada **a mano** con la marca
+`GENERADOR` y un `equipaje_id` que colisione con una franja futura hace que la
+verdad de esa fila describa otro hecho: el esquema no lo impide.
 
 ### 14.2 Qué pregunta responde
 
-**«De las alertas que `public.detectar_alertas()` deriva, ¿cuáles corresponden a
-una incidencia simulada real y cuáles son falsos positivos?»**, para las maletas
-`GENERADOR`:
+**Pregunta:** «de las alertas que `public.detectar_alertas()` deriva, ¿cuáles caen
+sobre una maleta que **además** tiene una incidencia simulada fabricada, y cuáles
+sobre una maleta sin ella?», para las maletas `GENERADOR`:
 
 ```sql
 select a.alerta_id, a.equipaje_id, a.tipo_alerta, a.fecha_alerta_utc,
+       t.verdad->>'fuente' as fuente,
        case when t.verdad->'incidencia' = 'null'::jsonb
-            then 'FALSO_POSITIVO' else 'INCIDENCIA_REAL' end as clase
+            then 'SIN_INCIDENCIA_FABRICADA'
+            else 'CON_INCIDENCIA_FABRICADA' end as clase
   from public.alerta a
   join interno.verdad_simulacion t on t.equipaje_id = a.equipaje_id
  where a.origen_generacion = 'GENERADOR';
 ```
+
+`fuente` va en el resultado a propósito: así una consulta copiada de aquí muestra
+si la etiqueta es un registro vivo o una reconstrucción (§14.1.1), en lugar de
+mezclarlas en silencio.
+
+**La etiqueta es una coincidencia, no una causa, y no dice si la alerta era
+correcta.** El generador fabrica siempre las seis lecturas del ciclo y decide la
+incidencia con un hash **independiente** de ellas: ninguna alerta que el
+generador pueda provocar está causada por esa incidencia. `CON_INCIDENCIA_FABRICADA`
+significa «esta maleta **también** tiene una incidencia fabricada»; no significa
+«esta alerta acertó», ni «la incidencia explica la alerta». Por eso la clase no
+se llama «real»: llamarla así sugeriría una causalidad que la verdad no tiene.
 
 Para un falso positivo la verdad dice además **por qué** lo es: la lectura que la
 regla echó de menos está fabricada con instante **posterior** al umbral de la
@@ -412,16 +488,36 @@ control de `api/pruebas/generador_db/` exige que ese caso cubra **todos** los
 falsos positivos: una alerta que la verdad no explica es un fallo de la prueba,
 no una alerta más.
 
+Esa explicación solo puede dispararse con `CARGA_SIN_ESCANEO`: `INGRESO_FAJA` se
+fabrica entre 10 y 55 minutos después de la llegada real (0–10 de descarga, 5–20
+de clasificación y 5–25 de faja), es decir al menos 45 minutos **antes** del
+umbral de 100 minutos de `ENTREGA_NO_CONFIRMADA`. Una maleta `GENERADOR` siempre
+tiene su `INGRESO_FAJA` antes de ese umbral, así que la regla de entrega no puede
+alertarla y **el ramo de explicación de `ENTREGA_NO_CONFIRMADA` es inalcanzable
+para las maletas generadas**: está en el control por completitud, no porque pueda
+ocurrir.
+
 Estado observado del escenario congelado (12 h de operación viva, el de la
-prueba): el detector deriva **3** alertas, las tres `CARGA_SIN_ESCANEO`; las tres
-son falsos positivos y las tres quedan explicadas por la verdad. Ninguna cae
-sobre una maleta con incidencia simulada — con la calibración actual de 3,2 % de
-incidencias y el cupo de 3 `ALTA`, la rama «real» puede quedar vacía en una
-ventana corta, y eso también es información: sin verdad solo se sabría que hay
-3 alertas.
+prueba): el detector evalúa **313** candidatos y deriva **3** alertas —las tres
+`CARGA_SIN_ESCANEO`, y las tres atrapadas por el cupo de 3 `ALTA` abiertas en
+orden de `fecha_umbral`—, las tres sin incidencia fabricada según la verdad y las
+tres explicadas por ella.
+
+La rama `CON_INCIDENCIA_FABRICADA` queda vacía **no** por la tasa de incidencias
+del 3,2 %: las incidencias son independientes del orden de los candidatos. Lo que
+la vacía es el **cupo**: con 313 candidatos y 3 plazas solo entran los tres
+primeros por `(prioridad, fecha_umbral, equipaje_id)`, y esas tres maletas no
+tienen incidencia. El diagnóstico del verificador con el cupo sin atar da **54**
+alertas, **53** sin incidencia fabricada, **1** con incidencia fabricada y **45**
+maletas con incidencia: el cupo es lo que mata la rama, no la calibración. Sin
+verdad no se sabría nada de esto; solo que hay 3 alertas.
 
 ### 14.3 Qué pregunta **no** responde
 
+- **Si la alerta era correcta.** La etiqueta es una coincidencia con una
+  incidencia fabricada, no una causa ni un veredicto (§14.2): una alerta
+  `CON_INCIDENCIA_FABRICADA` puede ser tan infundada como cualquier otra, y una
+  `SIN_INCIDENCIA_FABRICADA` puede describir un corte real.
 - **Nada sobre las maletas `SEMILLA`.** La verdad solo etiqueta lo que el
   generador fabricó; la verdad de la historia importada es la propia semilla
   (`public.incidencia`), que no se re-etiqueta. Una consulta que una la verdad con

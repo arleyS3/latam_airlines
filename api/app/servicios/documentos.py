@@ -10,14 +10,17 @@ servicio, ``DATABASE_URL``, nunca ``service_role``).
 
 Reglas del contrato que este módulo hace cumplir:
 
-- **Fuente de la petición: la tabla.** ``cargar_base_conocimiento`` lee el
-  almacén cuando el proceso tiene ``DATABASE_URL`` y el archivo cuando no lo
-  tiene. La caída al archivo es **explícita y estrecha**: existe solo para los
-  entornos sin base —pruebas unitarias, la capa pura de
-  ``api/evaluacion/evaluar.py`` y la validación offline del JSON—, se declara en
-  :attr:`BaseConocimiento.origen` y **no** ocurre cuando hay un DSN configurado:
-  en ese caso una tabla vacía o inalcanzable es un fallo de despliegue y se
-  informa como tal, nunca se tapa leyendo el archivo.
+- **Fuente de la petición: la tabla.** ``cargar_base_conocimiento()`` no toma
+  ruta: lee el almacén cuando el proceso tiene ``DATABASE_URL`` y, solo si no lo
+  tiene, el archivo versionado por omisión. La caída al archivo es **explícita y
+  estrecha**: existe para los entornos sin base —pruebas unitarias, la capa pura
+  de ``api/evaluacion/evaluar.py`` y la validación offline del JSON—, se declara
+  en :attr:`BaseConocimiento.origen` y **no** ocurre cuando hay un DSN
+  configurado: en ese caso una tabla vacía o inalcanzable es un fallo de
+  despliegue y se informa como tal, nunca se tapa leyendo el archivo. Forzar el
+  archivo con una ruta concreta es cosa de
+  :func:`cargar_base_conocimiento_archivo`, que siempre honra la ruta que
+  recibe.
 - **El archivo sigue siendo el dato versionado del lote.** Lo carga
   ``api/datos/cargar_documentos.py`` de forma idempotente; para validarlo sin
   base, :func:`cargar_base_conocimiento_archivo` conserva el camino de archivo.
@@ -75,6 +78,14 @@ UMBRAL_SIMILITUD = 0.24
 MARGEN_MINIMO = 0.06
 
 NOMBRE_ARCHIVO = "base_conocimiento.json"
+#: Catálogo versionado que usa el lector cuando el proceso no tiene almacén.
+#:
+#: Se resuelve aquí, no en el router: la ruta es del lector. En la imagen del
+#: servicio coincide con ``/app/datasets/agentes/base_conocimiento.json``
+#: (``api/datos/DESPLIEGUE.md`` §3).
+RUTA_CATALOGO_POR_OMISION = (
+    Path(__file__).resolve().parents[3] / "datasets" / "agentes" / NOMBRE_ARCHIVO
+)
 #: Tabla y función del catálogo en Postgres (``017_documento_conocimiento.sql``).
 TABLA_CATALOGO = "public.documento_conocimiento"
 SQL_CATALOGO = "select public.documentos_conocimiento()"
@@ -554,40 +565,31 @@ def base_conocimiento_del_almacen(conexion: Any) -> BaseConocimiento:
     return _base_desde_crudo(crudo, TABLA_CATALOGO, ORIGEN_ALMACEN)
 
 
-def cargar_base_conocimiento(
-    ruta: str | Path | None = None,
-    *,
-    conexion: Any | None = None,
-) -> BaseConocimiento:
+def cargar_base_conocimiento(*, conexion: Any | None = None) -> BaseConocimiento:
     """Carga el catálogo del Copiloto desde el almacén (o desde el archivo).
 
-    Orden de precedencia, sin ambigüedad:
+    **No acepta una ruta**: la fuente la decide el entorno, y
+    ``BaseConocimiento.origen`` dice cuál se usó. Orden de precedencia, sin
+    ambigüedad:
 
     1. ``conexion`` explícita ⇒ lee la tabla por esa conexión.
     2. ``DATABASE_URL`` configurada ⇒ lee la tabla con una conexión propia de
        solo lectura. El archivo **no** se toca: si la tabla está vacía o es
        inalcanzable, la carga falla y lo dice.
-    3. Sin ``DATABASE_URL`` ⇒ lee ``ruta`` con
-       :func:`cargar_base_conocimiento_archivo` y lo declara en
-       ``BaseConocimiento.origen``. Este es el entorno sin base (pruebas
-       unitarias, capa pura del evaluador, validación offline); una ruta
-       ausente también falla.
+    3. Sin ``DATABASE_URL`` ⇒ lee el archivo versionado por omisión
+       (:data:`RUTA_CATALOGO_POR_OMISION`) con
+       :func:`cargar_base_conocimiento_archivo`. Este es el entorno sin base
+       (pruebas unitarias, capa pura del evaluador, validación offline).
 
-    El llamador ve siempre la misma forma de retorno: la firma y el
-    :class:`BaseConocimiento` que consumían las rutas no cambian.
+    Forzar un archivo concreto es cosa de :func:`cargar_base_conocimiento_archivo`:
+    una sola forma de pedir el archivo, y siempre honra la ruta recibida.
     """
 
     if conexion is not None:
         return base_conocimiento_del_almacen(conexion)
     dsn = dsn_del_almacen()
     if dsn is None:
-        if ruta is None:
-            raise ErrorBaseConocimiento(
-                f"{TABLA_CATALOGO}: no hay catálogo que cargar: falta "
-                f"{_almacen().VARIABLE_DSN} y no se indicó ninguna ruta de "
-                "archivo."
-            )
-        return cargar_base_conocimiento_archivo(ruta)
+        return cargar_base_conocimiento_archivo(RUTA_CATALOGO_POR_OMISION)
     with _conexion_del_almacen(dsn) as conexion_abierta:
         return base_conocimiento_del_almacen(conexion_abierta)
 
@@ -677,6 +679,7 @@ __all__ = [
     "ORIGEN_ARCHIVO",
     "Puntuacion",
     "Recuperacion",
+    "RUTA_CATALOGO_POR_OMISION",
     "SQL_CATALOGO",
     "TABLA_CATALOGO",
     "UMBRAL_SIMILITUD",

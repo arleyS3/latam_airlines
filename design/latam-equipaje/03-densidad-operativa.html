@@ -1,0 +1,956 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Densidad operativa · Centinela de Rampa · LATAM Equipaje</title>
+<style>
+  :root {
+    /* contrato (AGENT.md:1083 · web/src/estilos.css:9-17) */
+    --indigo: #1B0088;
+    --coral: #ED1650;
+    --profundo: #0F004F;
+    --gris: #4D4D4D;
+    --grilla: #DCD7EF;
+    --fondo: #F5F3FB;
+    --superficie: #FFFFFF;
+    --coral-tenue: #FDE8EE;
+    --indigo-tenue: #ECE7FB;
+    /* extensión (cuadernos, celdas de interfaz) */
+    --muted-ui: #595473;
+    --edge-ui: #E1DBEE;
+    --shell: #F9F8FD;
+    --badge-bg: #EEE8FF;
+    --alert-badge-bg: #FFE7EF;
+    --alert-badge-text: #9B0735;
+    --input-border: #BCB2D5;
+    --primary-hover: #3212AC;
+    /* tipografía, espacio, radio, sombra */
+    --fuente: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --text-ops-base: 14px;
+    --leading-ops: 1.4;
+    --text-ops-data: 13px;
+    --leading-ops-data: 1.3;
+    --text-label: 13px;
+    --text-micro: 12px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --radius-shell: 10px;
+    --radius-card: 14px;
+    --radius-control: 9px;
+    --radius-pill: 100px;
+    --sombra: 0 1px 2px rgb(15 0 79 / 8%), 0 6px 18px rgb(15 0 79 / 6%);
+    --row-height: 36px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html { color-scheme: light; }
+
+  body {
+    margin: 0;
+    font-family: var(--fuente);
+    font-size: var(--text-ops-base);
+    line-height: var(--leading-ops);
+    color: var(--profundo);
+    background: var(--superficie);
+  }
+
+  :focus-visible { outline: 3px solid var(--coral); outline-offset: -3px; }
+
+  h1, h2, h3, p, dl, dd { margin: 0; }
+  ul, ol { margin: 0; padding: 0; list-style: none; }
+  code, .mono, kbd { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .micro { font-size: var(--text-micro); line-height: 1.35; color: var(--muted-ui); }
+
+  .skip {
+    position: absolute;
+    left: var(--space-3);
+    top: -64px;
+    z-index: 9;
+    background: var(--superficie);
+    border: 1px solid var(--indigo);
+    border-radius: var(--radius-control);
+    padding: var(--space-2) var(--space-3);
+    font-weight: 700;
+    color: var(--indigo);
+  }
+  .skip:focus { top: var(--space-2); }
+
+  kbd {
+    display: inline-block;
+    min-width: 18px;
+    text-align: center;
+    font-size: var(--text-micro);
+    line-height: 1.5;
+    color: var(--profundo);
+    background: var(--fondo);
+    border: 1px solid var(--edge-ui);
+    border-bottom-width: 2px;
+    border-radius: var(--radius-pill);
+    padding: 0 4px;
+  }
+
+  /* ---------- barra de comandos ---------- */
+  .commandbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    height: 52px;
+    padding: 0 var(--space-6);
+    border-bottom: 1px solid var(--edge-ui);
+    background: var(--superficie);
+  }
+  .product {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    flex: 0 0 auto;
+  }
+  .product .mark {
+    font-size: var(--text-ops-data);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--indigo);
+  }
+  .product .mark span { color: var(--coral); }
+  .product .area { font-size: var(--text-micro); color: var(--muted-ui); }
+
+  .search {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 460px;
+    height: 34px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-control);
+    background: var(--superficie);
+  }
+  .search:focus-within { outline: 3px solid var(--coral); outline-offset: 1px; border-color: var(--indigo); }
+  .search input {
+    font: inherit;
+    font-size: var(--text-ops-data);
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--profundo);
+    width: 100%;
+    min-width: 0;
+  }
+  .search input::placeholder { color: var(--muted-ui); }
+
+  .segmented {
+    display: inline-flex;
+    border: 1px solid var(--edge-ui);
+    border-radius: var(--radius-control);
+    overflow: hidden;
+    flex: 0 0 auto;
+  }
+  .segmented button {
+    font: inherit;
+    font-size: var(--text-micro);
+    line-height: 1.3;
+    font-weight: 700;
+    min-height: 32px;
+    padding: 0 var(--space-3);
+    border: 0;
+    border-left: 1px solid var(--edge-ui);
+    background: var(--superficie);
+    color: var(--muted-ui);
+    cursor: pointer;
+  }
+  .segmented button:first-child { border-left: 0; }
+  .segmented button:hover { background: var(--fondo); color: var(--indigo); }
+  .segmented button[aria-pressed="true"] { background: var(--indigo); color: var(--superficie); }
+
+  .commandbar .scope {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex: 0 0 auto;
+    font-size: var(--text-micro);
+    color: var(--muted-ui);
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--indigo);
+  }
+  .dot.is-alert { background: var(--coral); }
+
+  /* ---------- espacio de trabajo ---------- */
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 476px;
+    min-height: calc(100vh - 148px);
+  }
+
+  .master { min-width: 0; padding: var(--space-4) var(--space-6) var(--space-5); }
+
+  .master-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    margin-bottom: var(--space-3);
+  }
+  .master-head h1 {
+    font-size: 20px;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+  .master-head .facts {
+    display: flex;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    font-size: var(--text-micro);
+    color: var(--muted-ui);
+  }
+  .master-head .facts b { color: var(--profundo); font-variant-numeric: tabular-nums; }
+
+  /* tabla maestra */
+  .grid-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .grid-table caption {
+    caption-side: top;
+    text-align: left;
+    font-size: var(--text-micro);
+    line-height: 1.35;
+    color: var(--muted-ui);
+    padding-bottom: var(--space-2);
+  }
+  .grid-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--shell);
+    border-bottom: 1px solid var(--edge-ui);
+    text-align: left;
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted-ui);
+    padding: 0 var(--space-2);
+    height: 26px;
+    white-space: nowrap;
+  }
+  .grid-table tbody tr {
+    height: var(--row-height);
+    cursor: pointer;
+    border-bottom: 1px solid var(--grilla);
+  }
+  .grid-table tbody th,
+  .grid-table tbody td {
+    height: var(--row-height);
+    padding: 0 var(--space-2);
+    font-size: var(--text-ops-data);
+    line-height: var(--leading-ops-data);
+    text-align: left;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .grid-table tbody th { font-weight: 700; }
+  .grid-table tbody tr:hover { background: var(--shell); }
+  .grid-table tbody tr[aria-selected="true"] {
+    background: var(--indigo-tenue);
+    box-shadow: inset 3px 0 0 var(--indigo);
+  }
+  .grid-table tbody tr[aria-selected="true"] th { color: var(--indigo); }
+  .grid-table tbody tr:focus-visible {
+    outline: 3px solid var(--coral);
+    outline-offset: -3px;
+  }
+  .row-id { font-family: var(--mono); font-size: var(--text-micro); color: var(--indigo); }
+  .prio { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: 700; font-size: var(--text-micro); }
+  .prio .glyph { font-size: 10px; }
+  .prio[data-priority="ALTA"] { color: var(--alert-badge-text); }
+  .prio[data-priority="MEDIA"] { color: var(--muted-ui); }
+  .state-chip {
+    display: inline-block;
+    font-size: var(--text-micro);
+    line-height: 1.5;
+    font-weight: 700;
+    padding: 0 6px;
+    border-radius: var(--radius-pill);
+    background: var(--badge-bg);
+    color: var(--indigo);
+  }
+  .state-chip.is-closed { background: var(--fondo); color: var(--muted-ui); border: 1px solid var(--edge-ui); }
+
+  .closed-block { margin-top: var(--space-4); }
+  .closed-block h2 {
+    font-size: var(--text-micro);
+    line-height: var(--leading-ops-data);
+    color: var(--muted-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding-bottom: var(--space-1);
+  }
+
+  .cupo-note {
+    margin-top: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-left: 3px solid var(--indigo);
+    border-radius: var(--radius-control);
+    background: var(--fondo);
+    font-size: var(--text-micro);
+    line-height: 1.5;
+    color: var(--profundo);
+  }
+  .cupo-note b { color: var(--indigo); }
+
+  .master-foot {
+    margin-top: var(--space-3);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--edge-ui);
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    font-size: var(--text-micro);
+    line-height: 1.5;
+    color: var(--muted-ui);
+  }
+
+  /* ---------- columna de detalle ---------- */
+  .detail {
+    border-left: 1px solid var(--edge-ui);
+    background: var(--shell);
+    padding: var(--space-4) var(--space-5) var(--space-5);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .detail-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+  .detail-head .id { font-family: var(--mono); font-size: var(--text-ops-data); color: var(--indigo); }
+  .detail-head h2 { font-size: var(--text-ops-base); line-height: var(--leading-ops); font-weight: 700; }
+  .detail-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    background: var(--badge-bg);
+    color: var(--indigo);
+    border-radius: var(--radius-pill);
+    padding: 2px var(--space-2);
+    font-size: var(--text-micro);
+    line-height: 1.5;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge.is-alert { background: var(--alert-badge-bg); color: var(--alert-badge-text); }
+
+  .field-grid {
+    display: grid;
+    grid-template-columns: 132px minmax(0, 1fr);
+    border-top: 1px solid var(--edge-ui);
+    font-size: var(--text-ops-data);
+    line-height: var(--leading-ops-data);
+  }
+  .field-grid dt,
+  .field-grid dd {
+    padding: var(--space-1) 0;
+    border-bottom: 1px solid var(--edge-ui);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .field-grid dt { color: var(--muted-ui); font-size: var(--text-micro); }
+  .field-grid dd { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .field-grid dd.is-plain { font-weight: 400; }
+
+  .block-title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted-ui);
+  }
+
+  .timeline { border-left: 2px solid var(--grilla); margin-left: var(--space-1); display: grid; }
+  .timeline li {
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    padding: var(--space-1) 0 var(--space-1) var(--space-3);
+    font-size: var(--text-ops-data);
+    line-height: var(--leading-ops-data);
+  }
+  .timeline li::before {
+    content: "";
+    position: absolute;
+    left: -6px;
+    top: 9px;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--superficie);
+    border: 2px solid var(--indigo);
+  }
+  .timeline li:last-child::before { border-color: var(--coral); background: var(--coral); }
+  .timeline .node { font-family: var(--mono); font-size: var(--text-micro); color: var(--muted-ui); }
+  .timeline .zone { font-weight: 700; }
+  .timeline .flag { margin-left: auto; font-size: var(--text-micro); color: var(--muted-ui); }
+
+  .risk-line {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    font-size: var(--text-ops-data);
+    line-height: var(--leading-ops-data);
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--edge-ui);
+    border-bottom: 1px solid var(--edge-ui);
+  }
+  .risk-line .value { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .risk-line .note { font-size: var(--text-micro); color: var(--muted-ui); font-weight: 400; }
+  .risk-line.is-unavailable .value { color: var(--profundo); }
+
+  .aviso-inline {
+    display: flex;
+    gap: var(--space-2);
+    align-items: flex-start;
+    font-size: var(--text-micro);
+    line-height: 1.5;
+    color: var(--profundo);
+    background: var(--indigo-tenue);
+    border-left: 3px solid var(--indigo);
+    border-radius: var(--radius-control);
+    padding: var(--space-2);
+  }
+  .aviso-inline.is-attention { border-left-color: var(--coral); }
+
+  .decision { border-top: 1px solid var(--edge-ui); padding-top: var(--space-3); display: grid; gap: var(--space-2); }
+  .decision .field { display: grid; gap: 4px; }
+  .decision label { font-size: var(--text-micro); line-height: 1.3; font-weight: 700; }
+  .decision input {
+    font: inherit;
+    font-size: var(--text-ops-data);
+    color: var(--profundo);
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-control);
+    padding: 0 var(--space-2);
+    height: 32px;
+    width: 100%;
+    min-width: 0;
+  }
+  .decision input:hover { border-color: var(--indigo); }
+  .decisions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+  .btn {
+    font: inherit;
+    font-size: var(--text-ops-data);
+    line-height: var(--leading-ops-data);
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--row-height);
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-control);
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+  .primary { background: var(--indigo); color: var(--superficie); border: 1px solid var(--indigo); }
+  .primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+  .secondary { background: var(--superficie); color: var(--indigo); border: 1px solid var(--indigo); }
+  .secondary:hover:not(:disabled) { background: var(--indigo-tenue); }
+  .ghost { background: transparent; color: var(--indigo); border: 1px solid var(--edge-ui); }
+  .ghost:hover:not(:disabled) { background: var(--fondo); border-color: var(--indigo); }
+  .btn:disabled { background: var(--grilla); border-color: var(--grilla); color: var(--gris); cursor: not-allowed; }
+  .btn kbd { background: var(--superficie); border-color: var(--grilla); }
+  .primary kbd { color: var(--indigo); }
+
+  .status {
+    height: 44px;
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    padding: 0 var(--space-6);
+    border-top: 1px solid var(--edge-ui);
+    background: var(--superficie);
+    font-size: var(--text-micro);
+    line-height: 1.4;
+    color: var(--muted-ui);
+    flex-wrap: wrap;
+    overflow: hidden;
+  }
+  .status .keys { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+  .status .keys span { display: inline-flex; align-items: center; gap: var(--space-1); }
+  .status .live { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); color: var(--profundo); }
+  .tradeoff {
+    border-top: 1px solid var(--edge-ui);
+    background: var(--fondo);
+    padding: var(--space-2) var(--space-6);
+    font-size: var(--text-micro);
+    line-height: 1.5;
+    color: var(--muted-ui);
+  }
+  .tradeoff b { color: var(--profundo); }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#maestro">Saltar a la tabla de alertas</a>
+
+<header class="commandbar">
+  <div class="product">
+    <span class="mark">LATAM <span>·</span> EQUIPAJE</span>
+    <span class="area">Centinela de Rampa</span>
+  </div>
+
+  <div class="search">
+    <span class="mono" aria-hidden="true" style="color: var(--muted-ui)">/</span>
+    <label for="buscar" class="micro" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Buscar alerta, equipaje o vuelo</label>
+    <input id="buscar" type="search" placeholder="Buscar alerta, equipaje o vuelo…" autocomplete="off">
+  </div>
+
+  <div class="segmented" role="group" aria-label="Filtro por prioridad">
+    <button type="button" aria-pressed="true" data-filter="Todas">Todas</button>
+    <button type="button" aria-pressed="false" data-filter="ALTA">ALTA</button>
+    <button type="button" aria-pressed="false" data-filter="MEDIA">MEDIA</button>
+  </div>
+
+  <p class="scope"><span class="dot" aria-hidden="true"></span>LIM · alcance del operador</p>
+  <p class="scope"><span class="dot is-alert" aria-hidden="true"></span><span id="contador">6 abiertas · 3 ALTA</span></p>
+</header>
+
+<div class="workspace">
+  <main class="master" aria-labelledby="titulo-master">
+    <div class="master-head">
+      <h1 id="titulo-master">Alertas pendientes de revisión</h1>
+      <p class="facts">
+        <span>Corte <b class="tabular">10/09/2026 04:00 UTC</b></span>
+        <span>Actualizado <b class="tabular">04:00:12 UTC</b></span>
+        <span>Orden: prioridad, fecha descendente</span>
+      </p>
+    </div>
+
+    <table class="grid-table" id="maestro" aria-describedby="tabla-nota">
+      <caption id="tabla-nota">Un renglón por alerta abierta de LIM. La columna de minutos es el costo de la ruta A* hasta el nodo objetivo. Ningún renglón muestra puntaje de riesgo.</caption>
+      <colgroup>
+        <col style="width: 90px">
+        <col style="width: 92px">
+        <col style="width: 150px">
+        <col style="width: 112px">
+        <col style="width: 92px">
+        <col style="width: 148px">
+        <col style="width: 64px">
+        <col style="width: 92px">
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">Prioridad</th>
+          <th scope="col">Alerta</th>
+          <th scope="col">Tipo</th>
+          <th scope="col">Equipaje</th>
+          <th scope="col">Vuelo</th>
+          <th scope="col">Ruta</th>
+          <th scope="col" style="text-align: right">Min</th>
+          <th scope="col" style="text-align: right">Hora UTC</th>
+        </tr>
+      </thead>
+      <tbody id="filas"></tbody>
+    </table>
+
+    <section class="closed-block" aria-labelledby="cerradas">
+      <h2 id="cerradas">Decididas en este turno</h2>
+      <table class="grid-table">
+        <caption class="micro" style="color: var(--muted-ui)">Alertas ya decididas: no admiten otra decisión y no consumen cupo de alertas abiertas.</caption>
+        <colgroup>
+          <col style="width: 104px">
+          <col style="width: 92px">
+          <col style="width: 150px">
+          <col style="width: 112px">
+          <col style="width: 92px">
+          <col style="width: 148px">
+          <col style="width: 64px">
+          <col style="width: 92px">
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">Estado</th>
+            <th scope="col">Alerta</th>
+            <th scope="col">Tipo</th>
+            <th scope="col">Equipaje</th>
+            <th scope="col">Vuelo</th>
+            <th scope="col">Ruta</th>
+            <th scope="col" style="text-align: right">Min</th>
+            <th scope="col" style="text-align: right">Hora UTC</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="state-chip is-closed">Confirmada</span></td>
+            <td><span class="row-id">ALT-90009</span></td>
+            <td>Entrega no confirmada</td>
+            <td class="mono">BAG-900514</td>
+            <td class="mono">VUE-9164</td>
+            <td>LIM03 → LIM06</td>
+            <td class="tabular" style="text-align: right">4,286</td>
+            <td class="tabular" style="text-align: right">03:46</td>
+          </tr>
+          <tr>
+            <td><span class="state-chip is-closed">Rechazada</span></td>
+            <td><span class="row-id">ALT-90006</span></td>
+            <td>Carga sin escaneo</td>
+            <td class="mono">BAG-900377</td>
+            <td class="mono">VUE-9190</td>
+            <td>LIM02 → LIM04</td>
+            <td class="tabular" style="text-align: right">4,158</td>
+            <td class="tabular" style="text-align: right">03:02</td>
+          </tr>
+          <tr>
+            <td><span class="state-chip is-closed">Escalada</span></td>
+            <td><span class="row-id">ALT-90010</span></td>
+            <td>Entrega no confirmada</td>
+            <td class="mono">BAG-900585</td>
+            <td class="mono">VUE-9173</td>
+            <td>LIM03 → LIM05</td>
+            <td class="tabular" style="text-align: right">2,072</td>
+            <td class="tabular" style="text-align: right">03:54</td>
+          </tr>
+          <tr>
+            <td><span class="state-chip is-closed">Confirmada</span></td>
+            <td><span class="row-id">ALT-90004</span></td>
+            <td>Entrega no confirmada</td>
+            <td class="mono">BAG-900260</td>
+            <td class="mono">VUE-9147</td>
+            <td>LIM05 → LIM06</td>
+            <td class="tabular" style="text-align: right">2,363</td>
+            <td class="tabular" style="text-align: right">02:44</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <p class="cupo-note" role="status"><b>Próximo paso:</b> confirmar <span class="mono">ALT-90014</span> libera un cupo de prioridad ALTA (hoy 3 de 3 en uso) y habilita el alta de casos nuevos del generador.</p>
+
+    <p class="master-foot">
+      <span>Filas de 36 px. Foco y selección son estados distintos: el foco es un anillo coral interior, la selección es un relleno índigo tenue con filete izquierdo.</span>
+      <span class="mono">GET /api/v1/rampa/alertas?airport=LIM&amp;limit=6</span>
+    </p>
+  </main>
+
+  <aside class="detail" aria-label="Detalle de la alerta seleccionada" aria-live="polite">
+    <div>
+      <div class="detail-head">
+        <span class="id" id="d-id">ALT-90014</span>
+        <h2 id="d-tipo">Carga sin escaneo</h2>
+      </div>
+      <div class="detail-badges" id="d-badges" style="margin-top: var(--space-2)"></div>
+    </div>
+
+    <dl class="field-grid">
+      <dt>Equipaje</dt><dd id="d-equipaje">BAG-900702</dd>
+      <dt>Vuelo</dt><dd id="d-vuelo">VUE-9181</dd>
+      <dt>Último nodo confirmado</dt><dd class="is-plain" id="d-origen">LIM01 · Zona de descarga</dd>
+      <dt>Nodo objetivo</dt><dd class="is-plain" id="d-destino">LIM03 · Clasificación llegada</dd>
+      <dt>Alerta generada</dt><dd id="d-hora">10/09/2026 04:18 UTC</dd>
+      <dt>Origen de la alerta</dt><dd class="is-plain">GENERADOR · franja 04:15 UTC</dd>
+      <dt>Cupo del generador</dt><dd class="is-plain">ALTA + MEDIA · 6 de 6 en uso</dd>
+      <dt>Confirmación</dt><dd id="d-confirmacion">Requerida</dd>
+    </dl>
+
+    <div>
+      <p class="block-title"><span>Ruta A*</span><span id="d-minutos">4,334 min · 3 pasos</span></p>
+      <ol class="timeline" id="d-ruta"></ol>
+    </div>
+
+    <p class="risk-line" id="d-riesgo"><span class="value">—</span></p>
+
+    <div id="d-avisos" style="display: grid; gap: var(--space-2)"></div>
+
+    <form class="decision" onsubmit="return false">
+      <div class="field">
+        <label for="motivo">Motivo (opcional, hasta 500 caracteres)</label>
+        <input id="motivo" type="text" maxlength="500" placeholder="Ej.: Relectura confirmada por radio con rampa.">
+      </div>
+      <div class="decisions">
+        <button type="button" class="primary btn" data-decision="CONFIRMADA">Confirmar <kbd>D</kbd></button>
+        <button type="button" class="secondary btn" data-decision="RECHAZADA">Rechazar <kbd>R</kbd></button>
+        <button type="button" class="ghost btn" data-decision="ESCALADA">Escalar <kbd>E</kbd></button>
+      </div>
+      <p class="micro">La decisión se registra una sola vez por alerta. Se envía con <span class="mono">Idempotency-Key</span> y tu identidad sale de la sesión, nunca del cuerpo.</p>
+    </form>
+  </aside>
+</div>
+
+<footer class="status">
+  <div class="keys" aria-label="Atajos de teclado">
+    <span><kbd>J</kbd><kbd>K</kbd> navegar</span>
+    <span><kbd>Enter</kbd> abrir</span>
+    <span><kbd>D</kbd> confirmar</span>
+    <span><kbd>R</kbd> rechazar</span>
+    <span><kbd>E</kbd> escalar</span>
+    <span><kbd>/</kbd> buscar</span>
+  </div>
+  <p class="live" id="live" role="status">Seleccionada ALT-90014 · Carga sin escaneo · BAG-900702</p>
+</footer>
+
+<div class="tradeoff">
+  <b>Tradeoff de esta dirección:</b> más rápida para el escaneo experto y repetido —seis renglones de 36 px caben sin desplazar la página y el detalle no se mueve de columna—, pero peor para quien entra por primera vez: no hay tarjetas que expliquen el caso, los rótulos son columnas y el flujo depende de atajos que hay que aprender.
+</div>
+
+<script>
+  (() => {
+    const alertas = [
+      {
+        id: 'ALT-90014', tipo: 'Carga sin escaneo', prioridad: 'ALTA', equipaje: 'BAG-900702', vuelo: 'VUE-9181',
+        origen: 'LIM01', origenNombre: 'Zona de descarga', destino: 'LIM03', destinoNombre: 'Clasificación llegada',
+        hora: '04:18', fecha: '10/09/2026 04:18 UTC', minutos: '4,334',
+        pasos: [
+          { nodo: 'LIM01', nombre: 'Zona de descarga', flag: 'Confirmado' },
+          { nodo: 'LIM02', nombre: 'Acceso rampa', flag: '' },
+          { nodo: 'LIM03', nombre: 'Clasificación llegada', flag: 'Destino' }
+        ],
+        riesgo: { disponible: true, margen: '−0,1874', umbral: '−0,2381', supera: true, modelo: 'SVM-RBF-C0.1', corte: '02/09/2026 10:30 UTC' },
+        avisos: [{ nivel: 'atencion', texto: 'El último paso es un destino de verificación; la confirmación corresponde al personal de rampa.' }]
+      },
+      {
+        id: 'ALT-90011', tipo: 'Entrega no confirmada', prioridad: 'ALTA', equipaje: 'BAG-900123', vuelo: 'VUE-9152',
+        origen: 'LIM03', origenNombre: 'Clasificación llegada', destino: 'LIM06', destinoNombre: 'Faja de entrega',
+        hora: '04:00', fecha: '10/09/2026 04:00 UTC', minutos: '4,286',
+        pasos: [
+          { nodo: 'LIM03', nombre: 'Clasificación llegada', flag: 'Confirmado' },
+          { nodo: 'LIM04', nombre: 'Inspección secundaria', flag: '' },
+          { nodo: 'LIM06', nombre: 'Faja de entrega', flag: 'Destino' }
+        ],
+        riesgo: { disponible: false, motivo: 'La predicción no estaba disponible al corte de la alerta.' },
+        avisos: [{ nivel: 'atencion', texto: 'El último paso es un destino de verificación; la confirmación corresponde al personal de rampa.' }]
+      },
+      {
+        id: 'ALT-90008', tipo: 'Carga sin escaneo', prioridad: 'ALTA', equipaje: 'BAG-900417', vuelo: 'VUE-9104',
+        origen: 'LIM02', origenNombre: 'Acceso rampa', destino: 'LIM06', destinoNombre: 'Faja de entrega',
+        hora: '03:22', fecha: '10/09/2026 03:22 UTC', minutos: '6,453',
+        pasos: [
+          { nodo: 'LIM02', nombre: 'Acceso rampa', flag: 'Confirmado' },
+          { nodo: 'LIM03', nombre: 'Clasificación llegada', flag: '' },
+          { nodo: 'LIM04', nombre: 'Inspección secundaria', flag: '' },
+          { nodo: 'LIM06', nombre: 'Faja de entrega', flag: 'Destino' }
+        ],
+        riesgo: { disponible: false, motivo: 'Sin evidencia de publicación del puntaje al corte de la alerta.' },
+        avisos: []
+      },
+      {
+        id: 'ALT-90005', tipo: 'Entrega no confirmada', prioridad: 'MEDIA', equipaje: 'BAG-900288', vuelo: 'VUE-9177',
+        origen: 'LIM05', origenNombre: 'Almacén temporal', destino: 'LIM06', destinoNombre: 'Faja de entrega',
+        hora: '02:58', fecha: '10/09/2026 02:58 UTC', minutos: '2,363',
+        pasos: [
+          { nodo: 'LIM05', nombre: 'Almacén temporal', flag: 'Confirmado' },
+          { nodo: 'LIM06', nombre: 'Faja de entrega', flag: 'Destino' }
+        ],
+        riesgo: { disponible: true, margen: '−0,4127', umbral: '−0,2381', supera: false, modelo: 'SVM-RBF-C0.1', corte: '02/09/2026 10:30 UTC' },
+        avisos: []
+      },
+      {
+        id: 'ALT-90003', tipo: 'Carga sin escaneo', prioridad: 'MEDIA', equipaje: 'BAG-900651', vuelo: 'VUE-9138',
+        origen: 'LIM02', origenNombre: 'Acceso rampa', destino: 'LIM04', destinoNombre: 'Inspección secundaria',
+        hora: '02:31', fecha: '10/09/2026 02:31 UTC', minutos: '4,158',
+        pasos: [
+          { nodo: 'LIM02', nombre: 'Acceso rampa', flag: 'Confirmado' },
+          { nodo: 'LIM03', nombre: 'Clasificación llegada', flag: '' },
+          { nodo: 'LIM04', nombre: 'Inspección secundaria', flag: 'Destino' }
+        ],
+        riesgo: { disponible: false, motivo: 'Sin puntaje persistido para este par equipaje–vuelo.' },
+        avisos: []
+      },
+      {
+        id: 'ALT-90007', tipo: 'Entrega no confirmada', prioridad: 'MEDIA', equipaje: 'BAG-900339', vuelo: 'VUE-9126',
+        origen: 'LIM03', origenNombre: 'Clasificación llegada', destino: 'LIM05', destinoNombre: 'Almacén temporal',
+        hora: '02:12', fecha: '10/09/2026 02:12 UTC', minutos: '2,072',
+        pasos: [
+          { nodo: 'LIM03', nombre: 'Clasificación llegada', flag: 'Confirmado' },
+          { nodo: 'LIM05', nombre: 'Almacén temporal', flag: 'Destino' }
+        ],
+        riesgo: { disponible: false, motivo: 'La predicción no estaba disponible al corte de la alerta.' },
+        avisos: []
+      }
+    ];
+
+    const cuerpo = document.getElementById('filas');
+    const contador = document.getElementById('contador');
+    const live = document.getElementById('live');
+    let seleccion = 0;
+    let visibles = alertas.slice();
+
+    const fila = (alerta, indice) => {
+      const tr = document.createElement('tr');
+      tr.tabIndex = indice === seleccion ? 0 : -1;
+      tr.setAttribute('aria-selected', String(indice === seleccion));
+      tr.dataset.indice = String(indice);
+      tr.innerHTML =
+        '<td><span class="prio" data-priority="' + alerta.prioridad + '">' +
+          '<span class="glyph" aria-hidden="true">' + (alerta.prioridad === 'ALTA' ? '▲' : '●') + '</span>' +
+          alerta.prioridad + '</span></td>' +
+        '<th scope="row"><span class="row-id">' + alerta.id + '</span></th>' +
+        '<td>' + alerta.tipo + '</td>' +
+        '<td class="mono">' + alerta.equipaje + '</td>' +
+        '<td class="mono">' + alerta.vuelo + '</td>' +
+        '<td>' + alerta.origen + ' → ' + alerta.destino + '</td>' +
+        '<td class="tabular" style="text-align: right">' + alerta.minutos + '</td>' +
+        '<td class="tabular" style="text-align: right">' + alerta.hora + '</td>';
+      tr.addEventListener('click', () => seleccionar(indice, true));
+      tr.addEventListener('keydown', (evento) => navegar(evento, indice));
+      return tr;
+    };
+
+    const navegar = (evento, indice) => {
+      const total = visibles.length;
+      if (total === 0) return;
+      let destino = null;
+      if (evento.key === 'ArrowDown' || evento.key === 'j') destino = Math.min(total - 1, indice + 1);
+      if (evento.key === 'ArrowUp' || evento.key === 'k') destino = Math.max(0, indice - 1);
+      if (evento.key === 'Home') destino = 0;
+      if (evento.key === 'End') destino = total - 1;
+      if (destino !== null) {
+        evento.preventDefault();
+        seleccionar(destino, true);
+        return;
+      }
+      if (evento.key === 'Enter') {
+        evento.preventDefault();
+        seleccionar(indice, true, true);
+      }
+    };
+
+    const pintarDetalle = (alerta) => {
+      document.getElementById('d-id').textContent = alerta.id;
+      document.getElementById('d-tipo').textContent = alerta.tipo;
+      document.getElementById('d-equipaje').textContent = alerta.equipaje;
+      document.getElementById('d-vuelo').textContent = alerta.vuelo;
+      document.getElementById('d-origen').textContent = alerta.origen + ' · ' + alerta.origenNombre;
+      document.getElementById('d-destino').textContent = alerta.destino + ' · ' + alerta.destinoNombre;
+      document.getElementById('d-hora').textContent = alerta.fecha;
+      document.getElementById('d-minutos').textContent = alerta.minutos + ' min · ' + alerta.pasos.length + ' pasos';
+
+      document.getElementById('d-badges').innerHTML =
+        '<span class="badge' + (alerta.prioridad === 'ALTA' ? ' is-alert' : '') + '">Prioridad ' + alerta.prioridad + '</span>' +
+        '<span class="badge">Pendiente de revisión</span>';
+
+      document.getElementById('d-ruta').innerHTML = alerta.pasos.map((paso) =>
+        '<li><span class="zone">' + paso.nombre + '</span><span class="node">' + paso.nodo + '</span>' +
+        (paso.flag ? '<span class="flag">' + paso.flag + '</span>' : '') + '</li>'
+      ).join('');
+
+      const riesgo = document.getElementById('d-riesgo');
+      if (alerta.riesgo.disponible) {
+        riesgo.classList.remove('is-unavailable');
+        riesgo.innerHTML =
+          '<span>Margen <span class="value">' + alerta.riesgo.margen + '</span></span>' +
+          '<span>Umbral <span class="value">' + alerta.riesgo.umbral + '</span></span>' +
+          '<span class="value">' + (alerta.riesgo.supera ? 'Supera el umbral' : 'Por debajo del umbral') + '</span>' +
+          '<span class="note">' + alerta.riesgo.modelo + ' · puntaje al ' + alerta.riesgo.corte + '</span>';
+      } else {
+        riesgo.classList.add('is-unavailable');
+        riesgo.innerHTML = '<span>Riesgo <span class="value">No disponible</span></span>' +
+          '<span class="note">' + alerta.riesgo.motivo + '</span>';
+      }
+
+      document.getElementById('d-avisos').innerHTML = alerta.avisos.map((aviso) =>
+        '<p class="aviso-inline' + (aviso.nivel === 'atencion' ? ' is-attention' : '') + '">' + aviso.texto + '</p>'
+      ).join('');
+
+      live.textContent = 'Seleccionada ' + alerta.id + ' · ' + alerta.tipo + ' · ' + alerta.equipaje;
+    };
+
+    const seleccionar = (indice, enfocar, anunciar) => {
+      seleccion = indice;
+      const alerta = visibles[indice];
+      Array.from(cuerpo.children).forEach((tr, i) => {
+        tr.setAttribute('aria-selected', String(i === indice));
+        tr.tabIndex = i === indice ? 0 : -1;
+        if (i === indice && enfocar) tr.focus();
+      });
+      if (alerta) pintarDetalle(alerta);
+      if (anunciar && alerta) live.textContent = 'Abierta ' + alerta.id;
+    };
+
+    const pintarFilas = () => {
+      cuerpo.replaceChildren(...visibles.map((alerta, indice) => fila(alerta, indice)));
+      seleccion = 0;
+      if (visibles.length > 0) {
+        cuerpo.children[0].setAttribute('aria-selected', 'true');
+        cuerpo.children[0].tabIndex = 0;
+        pintarDetalle(visibles[0]);
+      }
+    };
+
+    const botones = Array.from(document.querySelectorAll('[data-filter]'));
+    botones.forEach((boton) => {
+      boton.addEventListener('click', () => {
+        botones.forEach((otro) => otro.setAttribute('aria-pressed', String(otro === boton)));
+        const valor = boton.dataset.filter;
+        visibles = alertas.filter((alerta) => valor === 'Todas' || alerta.prioridad === valor);
+        const altas = alertas.filter((alerta) => alerta.prioridad === 'ALTA').length;
+        contador.textContent = visibles.length + (visibles.length === 1 ? ' abierta' : ' abiertas') +
+          (valor === 'Todas' ? ' · ' + altas + ' ALTA' : ' · filtro ' + valor);
+        pintarFilas();
+      });
+    });
+
+    document.addEventListener('keydown', (evento) => {
+      const enCampo = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
+      if (evento.key === '/' && !enCampo) {
+        evento.preventDefault();
+        document.getElementById('buscar').focus();
+        return;
+      }
+      if (enCampo) return;
+      const alerta = visibles[seleccion];
+      if (!alerta) return;
+      const teclaNavegacion = evento.key.toLowerCase();
+      if (teclaNavegacion === 'j' || teclaNavegacion === 'k') {
+        evento.preventDefault();
+        const destino = teclaNavegacion === 'j'
+          ? Math.min(visibles.length - 1, seleccion + 1)
+          : Math.max(0, seleccion - 1);
+        seleccionar(destino, true);
+        return;
+      }
+      const mapa = { d: 'CONFIRMADA', r: 'RECHAZADA', e: 'ESCALADA' };
+      const tecla = evento.key.toLowerCase();
+      if (mapa[tecla]) {
+        evento.preventDefault();
+        live.textContent = 'Decisión preparada para ' + alerta.id + ': ' + mapa[tecla] + '. Confirma en el panel de decisión.';
+        document.getElementById('motivo').focus();
+      }
+    });
+
+    document.querySelectorAll('[data-decision]').forEach((boton) => {
+      boton.addEventListener('click', () => {
+        const alerta = visibles[seleccion];
+        if (!alerta) return;
+        live.textContent = 'Decisión ' + boton.dataset.decision + ' registrada para ' + alerta.id + ' con Idempotency-Key propio.';
+      });
+    });
+
+    pintarFilas();
+  })();
+</script>
+</body>
+</html>

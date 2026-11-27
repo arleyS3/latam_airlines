@@ -1,0 +1,1084 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema de diseño · LATAM Equipaje</title>
+<style>
+  :root {
+    /* nivel contrato (AGENT.md:1083 · web/src/estilos.css:9-17) */
+    --indigo: #1B0088;
+    --coral: #ED1650;
+    --profundo: #0F004F;
+    --gris: #4D4D4D;
+    --grilla: #DCD7EF;
+    --fondo: #F5F3FB;
+    --superficie: #FFFFFF;
+    --coral-tenue: #FDE8EE;
+    --indigo-tenue: #ECE7FB;
+    /* nivel extensión (cuaderno permitido: Sistema_Multiagente.ipynb → celda 10) */
+    --deep-ui: #140A45;
+    --muted-ui: #595473;
+    --edge-ui: #E1DBEE;
+    --shell: #F9F8FD;
+    --badge-bg: #EEE8FF;
+    --alert-badge-bg: #FFE7EF;
+    --alert-badge-text: #9B0735;
+    --input-border: #BCB2D5;
+    --primary-hover: #3212AC;
+    --hero-microcopy: #E1D7FF;
+    --focus-ring: #B20F3B;
+    --trend-cell: #FDEAF0;
+    --zebra-row: #F5F3FC;
+    /* el cromo de teléfono no tiene color propio: se deriva de los tokens de arriba */
+    /* nivel gráficos */
+    --chart-1: #1B0088;
+    --chart-2: #715BA8;
+    --chart-3: #655477;
+    --chart-4: #0F004F;
+    --chart-5: #4D4D4D;
+    --chart-6: #5E56A1;
+    --chart-7: #8433AF;
+    /* tipografía */
+    --fuente: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --text-ops-base: 14px;
+    --leading-ops: 1.4;
+    --text-ops-data: 13px;
+    --leading-ops-data: 1.3;
+    --text-pax-base: 16px;
+    --leading-pax: 1.5;
+    --text-pax-data: 15px;
+    --leading-pax-data: 1.35;
+    --text-hero: 34px;
+    --text-title: 19px;
+    --text-mobile-title: calc(var(--text-hero) * 0.85);
+    --text-label: 13px;
+    --text-micro: 12px;
+    /* espaciado, radios, sombras */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --space-7: 48px;
+    --space-8: 64px;
+    --radius-shell: 10px;
+    --radius-card: 14px;
+    --radius-control: 9px;
+    --radius-pill: 100px;
+    --radius-panel: 20px;
+    --sombra: 0 1px 2px rgb(15 0 79 / 8%), 0 6px 18px rgb(15 0 79 / 6%);
+    --row-height: 36px;
+    --tap-target: 44px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html { color-scheme: light; }
+
+  body {
+    margin: 0;
+    font-family: var(--fuente);
+    font-size: var(--text-ops-base);
+    line-height: var(--leading-ops);
+    color: var(--profundo);
+    background: var(--fondo);
+  }
+
+  :focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
+
+  a { color: var(--indigo); }
+
+  .skip {
+    position: absolute;
+    left: var(--space-4);
+    top: -64px;
+    background: var(--superficie);
+    border: 1px solid var(--indigo);
+    border-radius: var(--radius-control);
+    padding: var(--space-2) var(--space-3);
+    font-weight: 700;
+    z-index: 10;
+  }
+  .skip:focus { top: var(--space-4); }
+
+  .board { display: grid; grid-template-columns: 236px minmax(0, 1fr); }
+
+  .rail {
+    background: var(--superficie);
+    border-right: 1px solid var(--edge-ui);
+    padding: var(--space-5) var(--space-4);
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    overflow-y: auto;
+  }
+  .rail .eyebrow { display: block; }
+  .rail h1 {
+    font-size: var(--text-title);
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    margin: var(--space-1) 0 var(--space-3);
+  }
+  .rail p { margin: 0 0 var(--space-4); color: var(--muted-ui); font-size: var(--text-micro); }
+  .rail nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+  .rail nav a {
+    display: block;
+    min-height: var(--row-height);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
+    border: 1px solid transparent;
+    color: var(--profundo);
+    text-decoration: none;
+    font-size: var(--text-ops-data);
+    line-height: var(--leading-ops-data);
+  }
+  .rail nav a:hover { background: var(--fondo); border-color: var(--edge-ui); }
+  .rail .legend { margin-top: var(--space-5); border-top: 1px solid var(--edge-ui); padding-top: var(--space-3); }
+
+  .eyebrow {
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted-ui);
+  }
+
+  .content { padding: 0 0 var(--space-7); min-width: 0; }
+
+  .hero {
+    background: var(--indigo);
+    color: var(--superficie);
+    border-bottom: 5px solid var(--coral);
+    padding: var(--space-5) var(--space-6);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-5);
+  }
+  .hero small { color: var(--hero-microcopy); font-weight: 700; letter-spacing: 0.06em; font-size: var(--text-micro); }
+  .hero h2 {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-hero);
+    line-height: 1.15;
+    letter-spacing: -0.035em;
+    color: var(--superficie);
+  }
+  .hero p { margin: var(--space-2) 0 0; color: var(--hero-microcopy); max-width: 58ch; font-size: var(--text-ops-data); line-height: var(--leading-ops-data); }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    background: var(--badge-bg);
+    color: var(--indigo);
+    border-radius: var(--radius-pill);
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge.is-alert { background: var(--alert-badge-bg); color: var(--alert-badge-text); }
+  .hero .badge { background: var(--superficie); color: var(--indigo); }
+
+  section { padding: var(--space-6) var(--space-6) 0; }
+  section > header { margin-bottom: var(--space-4); max-width: 90ch; }
+  section > header h3 {
+    margin: var(--space-1) 0 var(--space-1);
+    font-size: var(--text-title);
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  section > header p { margin: 0; color: var(--muted-ui); font-size: var(--text-ops-data); line-height: var(--leading-ops-data); }
+
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: var(--space-3); }
+
+  .swatch {
+    background: var(--superficie);
+    border: 1px solid var(--edge-ui);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+  }
+  .swatch .chip {
+    height: 56px;
+    border-bottom: 1px solid var(--edge-ui);
+  }
+  .swatch dl { margin: 0; padding: var(--space-3); display: grid; gap: 2px; }
+  .swatch dt {
+    font-family: var(--mono);
+    font-size: var(--text-micro);
+    color: var(--indigo);
+    overflow-wrap: anywhere;
+  }
+  .swatch dd { margin: 0; }
+  .swatch .value {
+    font-family: var(--mono);
+    font-size: var(--text-micro);
+    font-variant-numeric: tabular-nums;
+    color: var(--profundo);
+  }
+  .swatch .source { font-size: var(--text-micro); color: var(--gris); overflow-wrap: anywhere; }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); align-items: start; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); align-items: start; }
+
+  .card {
+    background: var(--superficie);
+    border: 1px solid var(--edge-ui);
+    border-radius: var(--radius-card);
+    padding: var(--space-5);
+    min-width: 0;
+  }
+  .card h4 { margin: 0 0 var(--space-2); font-size: var(--text-ops-base); letter-spacing: -0.01em; }
+  .card > p { margin: 0 0 var(--space-3); color: var(--muted-ui); font-size: var(--text-ops-data); line-height: var(--leading-ops-data); }
+
+  table { border-collapse: collapse; width: 100%; font-size: var(--text-ops-data); line-height: var(--leading-ops-data); }
+  th, td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--edge-ui); vertical-align: top; }
+  th { font-size: var(--text-micro); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted-ui); background: var(--shell); }
+  td code, .mono { font-family: var(--mono); font-size: var(--text-micro); font-variant-numeric: tabular-nums; }
+  tbody tr:nth-child(even) td { background: var(--zebra-row); }
+
+  .type-row { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: var(--space-4); align-items: baseline; padding: var(--space-3) 0; border-bottom: 1px solid var(--edge-ui); }
+  .type-row:last-child { border-bottom: 0; }
+  .type-meta { font-size: var(--text-micro); color: var(--muted-ui); font-family: var(--mono); }
+  .specimen-hero { font-size: var(--text-hero); line-height: 1.15; letter-spacing: -0.035em; font-weight: 700; }
+  .specimen-title { font-size: var(--text-title); line-height: 1.25; letter-spacing: -0.02em; font-weight: 700; }
+  .specimen-mobile { font-size: var(--text-mobile-title); line-height: 1.15; letter-spacing: -0.04em; font-weight: 700; }
+  .specimen-ops { font-size: var(--text-ops-base); line-height: var(--leading-ops); }
+  .specimen-ops-data { font-size: var(--text-ops-data); line-height: var(--leading-ops-data); }
+  .specimen-pax { font-size: var(--text-pax-base); line-height: var(--leading-pax); }
+  .specimen-pax-data { font-size: var(--text-pax-data); line-height: var(--leading-pax-data); }
+  .specimen-label { font-size: var(--text-label); line-height: 1.3; font-weight: 700; }
+  .specimen-micro { font-size: var(--text-micro); line-height: 1.3; color: var(--muted-ui); }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  .spacing-row { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-2) 0; }
+  .spacing-bar { background: var(--indigo); height: 14px; border-radius: var(--radius-pill); min-width: 4px; }
+  .spacing-name { width: 96px; font-family: var(--mono); font-size: var(--text-micro); color: var(--indigo); }
+  .spacing-value { width: 64px; font-family: var(--mono); font-size: var(--text-micro); font-variant-numeric: tabular-nums; color: var(--profundo); }
+
+  .radius-row, .shadow-row { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--edge-ui); }
+  .radius-row:last-child, .shadow-row:last-child { border-bottom: 0; }
+  .radius-box { width: 56px; height: 56px; background: var(--fondo); border: 1px solid var(--indigo); }
+  .shadow-box { width: 56px; height: 40px; background: var(--superficie); border: 1px solid var(--edge-ui); border-radius: var(--radius-card); }
+
+  /* ---------- componentes ---------- */
+  .state-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: var(--space-4); align-items: end; }
+  .state-cell { display: grid; gap: var(--space-2); }
+  .state-name {
+    font-size: var(--text-micro);
+    font-family: var(--mono);
+    color: var(--muted-ui);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .btn {
+    font: inherit;
+    font-size: var(--text-ops-data);
+    line-height: var(--leading-ops-data);
+    font-weight: 700;
+    border-radius: var(--radius-control);
+    padding: 9px var(--space-3);
+    min-height: 34px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+  .btn-primary { background: var(--indigo); color: var(--superficie); border: 1px solid var(--indigo); }
+  .btn-primary:hover:not(:disabled), .btn-primary.is-hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+  .btn-primary:focus-visible, .btn-primary.is-focus { outline: 3px solid var(--coral); outline-offset: 2px; }
+  .btn-secondary { background: var(--superficie); color: var(--indigo); border: 1px solid var(--indigo); }
+  .btn-secondary:hover:not(:disabled), .btn-secondary.is-hover { background: var(--indigo-tenue); }
+  .btn-secondary:focus-visible, .btn-secondary.is-focus { outline: 3px solid var(--coral); outline-offset: 2px; }
+  .btn:disabled, .btn.is-disabled {
+    background: var(--grilla);
+    border-color: var(--grilla);
+    color: var(--gris);
+    cursor: not-allowed;
+  }
+  .btn-ghost { background: transparent; color: var(--indigo); border: 1px solid var(--edge-ui); }
+  .btn-ghost:hover:not(:disabled), .btn-ghost.is-hover { background: var(--fondo); border-color: var(--indigo); }
+
+  .chip-control {
+    font: inherit;
+    font-size: var(--text-ops-data);
+    line-height: var(--leading-ops-data);
+    min-height: var(--tap-target);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
+    border: 1px solid var(--edge-ui);
+    background: var(--fondo);
+    color: var(--indigo);
+    cursor: pointer;
+    text-align: left;
+  }
+  .chip-control:hover, .chip-control.is-hover { background: var(--superficie); border-color: var(--indigo); }
+  .chip-control[aria-pressed="true"], .chip-control.is-selected {
+    background: var(--superficie);
+    border: 2px solid var(--indigo);
+    font-weight: 700;
+    padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
+  }
+  .chip-control:focus-visible, .chip-control.is-focus { outline: 3px solid var(--coral); outline-offset: 2px; }
+  .chip-control:disabled { background: var(--shell); border-color: var(--edge-ui); color: var(--gris); cursor: not-allowed; }
+
+  .tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--edge-ui); }
+  .tab {
+    font: inherit;
+    font-size: var(--text-ops-data);
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: var(--superficie);
+    color: var(--muted-ui);
+    font-weight: 700;
+    padding: 9px var(--space-3);
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
+    min-height: var(--row-height);
+    cursor: pointer;
+  }
+  .tab:hover, .tab.is-hover { color: var(--indigo); background: var(--fondo); }
+  .tab[aria-selected="true"], .tab.is-selected { border-bottom-color: var(--coral); color: var(--indigo); background: var(--fondo); }
+  .tab:focus-visible, .tab.is-focus { outline: 3px solid var(--coral); outline-offset: -3px; }
+
+  .field { display: grid; gap: var(--space-1); }
+  .field label { font-size: var(--text-label); line-height: 1.3; font-weight: 700; }
+  .field .hint { font-size: var(--text-micro); color: var(--muted-ui); }
+  .input, .select, .textarea {
+    font: inherit;
+    font-size: var(--text-ops-data);
+    color: var(--profundo);
+    background: var(--superficie);
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-control);
+    padding: 9px;
+    width: 100%;
+    min-width: 0;
+  }
+  .select { min-height: 34px; }
+  .textarea { min-height: 76px; resize: vertical; }
+  .input:hover, .select:hover, .textarea:hover, .is-hover-field { border-color: var(--indigo); }
+  .input:focus, .select:focus, .textarea:focus,
+  .input.is-focus, .select.is-focus, .textarea.is-focus { outline: 3px solid var(--coral); outline-offset: 1px; border-color: var(--indigo); }
+  .input:disabled, .select:disabled, .textarea:disabled, .is-disabled-field {
+    background: var(--shell); color: var(--gris); border-color: var(--grilla); cursor: not-allowed;
+  }
+  .input[aria-invalid="true"], .is-error-field { border-color: var(--coral); border-width: 2px; }
+  .error-text { font-size: var(--text-micro); color: var(--alert-badge-text); font-weight: 700; }
+
+  .metric-band { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+  .metric { background: var(--fondo); border-radius: var(--radius-control); padding: var(--space-2) var(--space-3); min-width: 0; overflow-wrap: anywhere; }
+  .metric span { display: block; font-size: var(--text-micro); line-height: 1.3; color: var(--muted-ui); }
+  .metric b { display: block; font-size: var(--text-ops-data); font-variant-numeric: tabular-nums; }
+
+  .route { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+  .route li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 6px var(--space-2);
+    border-left: 3px solid var(--coral);
+    border-radius: var(--radius-control);
+    background: var(--fondo);
+  }
+  .route .step { font-size: var(--text-micro); font-weight: 700; color: var(--indigo); font-variant-numeric: tabular-nums; }
+  .route strong { display: block; font-size: var(--text-ops-data); }
+  .route small { display: block; font-family: var(--mono); font-size: var(--text-micro); color: var(--muted-ui); }
+
+  .notice { border-top: 1px solid var(--edge-ui); margin-top: var(--space-3); padding-top: var(--space-2); font-size: var(--text-ops-data); line-height: var(--leading-ops-data); color: var(--profundo); }
+  .muted { color: var(--muted-ui); font-size: var(--text-ops-data); }
+  .micro { color: var(--gris); font-size: var(--text-micro); }
+
+  .aviso-band { background: var(--indigo-tenue); border-left: 4px solid var(--indigo); border-radius: var(--radius-control); padding: var(--space-2) var(--space-3); }
+  .aviso-band ul { margin: 0; padding-left: var(--space-4); }
+  .aviso-band li { font-size: var(--text-ops-data); line-height: var(--leading-ops-data); }
+  .aviso-band li[data-nivel="atencion"] { list-style: none; margin-left: calc(-1 * var(--space-4)); border-left: 3px solid var(--coral); padding-left: var(--space-2); }
+
+  .error-block { background: var(--coral-tenue); border: 1px solid var(--coral); border-left-width: 5px; border-radius: var(--radius-control); padding: var(--space-3); }
+  .error-block .error-message { font-weight: 700; color: var(--profundo); margin: 0 0 var(--space-1); font-size: var(--text-ops-data); }
+  .error-block .error-trace { margin: 0; font-size: var(--text-micro); color: var(--gris); }
+  .error-block .error-trace code { font-family: var(--mono); color: var(--profundo); }
+
+  .skeleton { display: grid; gap: var(--space-2); }
+  .skeleton-line { height: 12px; border-radius: var(--radius-pill); background: linear-gradient(90deg, var(--grilla), var(--fondo), var(--grilla)); background-size: 200% 100%; animation: shine 1.4s linear infinite; }
+  .skeleton-line:nth-child(2) { width: 82%; }
+  .skeleton-line:nth-child(3) { width: 64%; }
+  @keyframes shine { from { background-position: 0% 0; } to { background-position: -200% 0; } }
+
+  .empty { color: var(--gris); background: var(--fondo); border: 1px dashed var(--grilla); border-radius: var(--radius-control); padding: var(--space-3); font-size: var(--text-ops-data); }
+
+  .alert-row {
+    display: grid;
+    grid-template-columns: 4px 1fr auto;
+    gap: var(--space-3);
+    align-items: center;
+    background: var(--superficie);
+    border: 1px solid var(--edge-ui);
+    border-radius: var(--radius-control);
+    padding: var(--space-2) var(--space-3);
+    min-height: var(--tap-target);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    width: 100%;
+  }
+  .alert-row .rail-mark { width: 4px; height: 100%; min-height: 28px; background: var(--indigo); border-radius: var(--radius-pill); }
+  .alert-row[data-priority="ALTA"] .rail-mark { background: var(--coral); }
+  .alert-row .row-main { display: grid; gap: 1px; }
+  .alert-row .row-id { font-family: var(--mono); font-size: var(--text-micro); font-variant-numeric: tabular-nums; color: var(--indigo); }
+  .alert-row .row-sub { font-size: var(--text-micro); color: var(--muted-ui); }
+  .alert-row:hover, .alert-row.is-hover { border-color: var(--indigo); background: var(--shell); }
+  .alert-row[aria-current="true"], .alert-row.is-selected { border-color: var(--indigo); box-shadow: inset 4px 0 0 var(--indigo); background: var(--fondo); }
+  .alert-row:focus-visible, .alert-row.is-focus { outline: 3px solid var(--coral); outline-offset: 2px; }
+
+  .mobile-card { background: var(--fondo); border-radius: var(--radius-card); padding: var(--space-3); }
+  .mobile-card small { display: block; font-size: var(--text-micro); color: var(--muted-ui); }
+  .mobile-card b { display: block; color: var(--indigo); font-variant-numeric: tabular-nums; }
+
+  .message { padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--fondo); max-width: 92%; font-size: var(--text-pax-data); line-height: var(--leading-pax-data); }
+  .message small { display: block; margin-top: var(--space-1); font-size: var(--text-micro); color: var(--muted-ui); }
+
+  .phone-sample { border: 7px solid var(--profundo); border-radius: var(--radius-panel); box-shadow: var(--sombra); overflow: hidden; max-width: 260px; }
+  .phone-head { background: linear-gradient(115deg, var(--indigo), var(--profundo)); color: var(--superficie); padding: var(--space-4); border-bottom: 4px solid var(--coral); }
+  .phone-head small { color: var(--hero-microcopy); font-size: var(--text-micro); }
+  .phone-head b { display: block; font-size: 20px; letter-spacing: -0.04em; margin-top: var(--space-1); }
+  .phone-body { padding: var(--space-3); background: var(--superficie); }
+
+  .nav-strip { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+
+  footer.board-foot { padding: var(--space-6) var(--space-6) 0; color: var(--gris); font-size: var(--text-micro); }
+
+  @media (max-width: 980px) {
+    .board { grid-template-columns: 1fr; }
+    .rail { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--edge-ui); }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#contenido">Saltar al contenido</a>
+
+<div class="board">
+  <aside class="rail" aria-label="Índice del sistema">
+    <span class="eyebrow">LATAM Equipaje</span>
+    <h1>Sistema de diseño</h1>
+    <p>Tokens capturados de <code>AGENT.md</code> §9, de <code>web/src/estilos.css</code> y del prototipo de los cuadernos. Nada aquí es inventado.</p>
+    <nav aria-label="Secciones">
+      <ul>
+        <li><a href="#contrato">1 · Contrato</a></li>
+        <li><a href="#extension">2 · Extensión</a></li>
+        <li><a href="#cromo">3 · Cromo derivado</a></li>
+        <li><a href="#graficos">4 · Gráficos</a></li>
+        <li><a href="#tipografia">5 · Tipografía</a></li>
+        <li><a href="#espaciado">6 · Espaciado</a></li>
+        <li><a href="#radios">7 · Radios y sombras</a></li>
+        <li><a href="#controles">8 · Controles y estados</a></li>
+        <li><a href="#datos">9 · Estados de datos</a></li>
+        <li><a href="#movil">10 · Móvil y mensajes</a></li>
+      </ul>
+    </nav>
+    <div class="legend">
+      <span class="eyebrow">Precedencia</span>
+      <p style="margin: var(--space-2) 0 0">Contrato &gt; extensión &gt; derivado &gt; gráficos. Un token de extensión nunca sobrescribe uno de contrato y un rol derivado nunca agrega un color.</p>
+    </div>
+  </aside>
+
+  <main id="contenido" class="content">
+    <header class="hero">
+      <div>
+        <small>PILOTO ACADÉMICO · SCL / LIM · DATOS SIMULADOS</small>
+        <h2>Sistema de diseño · LATAM Equipaje</h2>
+        <p>Cada token citado con su origen permitido, dos roles tipográficos, una escala de espaciado de 4 px y los componentes del prototipo en todos sus estados.</p>
+      </div>
+      <span class="badge">Datos simulados</span>
+    </header>
+
+    <section id="contrato" aria-labelledby="h-contrato">
+      <header>
+        <span class="eyebrow">Nivel 1 · vinculante</span>
+        <h3 id="h-contrato">Colores de contrato</h3>
+        <p>Los seis tokens de <code>AGENT.md:1083</code> más los tres que declara la cáscara <code>web/src/estilos.css:15-17</code>. Ningún otro nivel los sobrescribe.</p>
+      </header>
+      <div class="swatches">
+        <article class="swatch">
+          <div class="chip" style="background: var(--indigo)"></div>
+          <dl>
+            <dt>--indigo</dt>
+            <dd class="value">#1B0088</dd>
+            <dd class="source">AGENT.md:1083 · web/src/estilos.css:9</dd>
+          </dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--coral)"></div>
+          <dl>
+            <dt>--coral</dt>
+            <dd class="value">#ED1650</dd>
+            <dd class="source">AGENT.md:1083 · web/src/estilos.css:10</dd>
+          </dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--profundo)"></div>
+          <dl>
+            <dt>--profundo</dt>
+            <dd class="value">#0F004F</dd>
+            <dd class="source">AGENT.md:1083 · web/src/estilos.css:11</dd>
+          </dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--gris)"></div>
+          <dl>
+            <dt>--gris</dt>
+            <dd class="value">#4D4D4D</dd>
+            <dd class="source">AGENT.md:1083 · web/src/estilos.css:12</dd>
+          </dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--grilla)"></div>
+          <dl>
+            <dt>--grilla</dt>
+            <dd class="value">#DCD7EF</dd>
+            <dd class="source">AGENT.md:1083 · web/src/estilos.css:13</dd>
+          </dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--fondo)"></div>
+          <dl>
+            <dt>--fondo</dt>
+            <dd class="value">#F5F3FB</dd>
+            <dd class="source">AGENT.md:1083 · web/src/estilos.css:14</dd>
+          </dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--superficie)"></div>
+          <dl>
+            <dt>--superficie</dt>
+            <dd class="value">#FFFFFF</dd>
+            <dd class="source">web/src/estilos.css:15</dd>
+          </dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--coral-tenue)"></div>
+          <dl>
+            <dt>--coral-tenue</dt>
+            <dd class="value">#FDE8EE</dd>
+            <dd class="source">web/src/estilos.css:16</dd>
+          </dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--indigo-tenue)"></div>
+          <dl>
+            <dt>--indigo-tenue</dt>
+            <dd class="value">#ECE7FB</dd>
+            <dd class="source">web/src/estilos.css:17</dd>
+          </dl>
+        </article>
+      </div>
+      <div class="notice" style="margin-top: var(--space-4); border-top: 0; padding-top: 0">
+        <p class="muted" style="margin: 0">Regla de contraste verificada: <code>--coral</code> sobre blanco da 4,35:1, por eso nunca es color de texto pequeño sobre <code>--superficie</code>. El texto de alerta usa <code>--alert-badge-text</code> (7,24:1 sobre <code>--alert-badge-bg</code>).</p>
+      </div>
+    </section>
+
+    <section id="extension" aria-labelledby="h-extension">
+      <header>
+        <span class="eyebrow">Nivel 2 · aditivo</span>
+        <h3 id="h-extension">Colores de extensión del prototipo</h3>
+        <p>Neutros y roles de estado que existen en las celdas de interfaz de los cuadernos y que el contrato no define. Cubren huecos; no sustituyen.</p>
+      </header>
+      <div class="swatches">
+        <article class="swatch">
+          <div class="chip" style="background: var(--deep-ui)"></div>
+          <dl><dt>--deep-ui</dt><dd class="value">#140A45</dd><dd class="source">Sistema_Multiagente.ipynb → celda 10</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--muted-ui)"></div>
+          <dl><dt>--muted-ui</dt><dd class="value">#595473</dd><dd class="source">Sistema_Multiagente.ipynb → celda 10</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--edge-ui)"></div>
+          <dl><dt>--edge-ui</dt><dd class="value">#E1DBEE</dd><dd class="source">Sistema_Multiagente.ipynb → celda 10</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--shell)"></div>
+          <dl><dt>--shell</dt><dd class="value">#F9F8FD</dd><dd class="source">Sistema_Multiagente.ipynb → celda 10</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--badge-bg)"></div>
+          <dl><dt>--badge-bg</dt><dd class="value">#EEE8FF</dd><dd class="source">Sistema_Multiagente.ipynb → celda 10</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--alert-badge-bg)"></div>
+          <dl><dt>--alert-badge-bg</dt><dd class="value">#FFE7EF</dd><dd class="source">Sistema_Multiagente.ipynb → celda 10</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--alert-badge-text)"></div>
+          <dl><dt>--alert-badge-text</dt><dd class="value">#9B0735</dd><dd class="source">Sistema_Multiagente.ipynb → celda 10</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--input-border)"></div>
+          <dl><dt>--input-border</dt><dd class="value">#BCB2D5</dd><dd class="source">Sistema_Multiagente.ipynb → celda 10</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--primary-hover)"></div>
+          <dl><dt>--primary-hover</dt><dd class="value">#3212AC</dd><dd class="source">Sistema_Multiagente.ipynb → celda 10</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--hero-microcopy)"></div>
+          <dl><dt>--hero-microcopy</dt><dd class="value">#E1D7FF</dd><dd class="source">Sistema_Multiagente.ipynb → celda 10</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--focus-ring)"></div>
+          <dl><dt>--focus-ring</dt><dd class="value">#B20F3B</dd><dd class="source">Sistema_Multiagente.ipynb → celda 10</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--fondo)"></div>
+          <dl><dt>pestaña activa</dt><dd class="value">--fondo</dd><dd class="source">Sistema_Multiagente.ipynb → celda 10, <code>.tab[aria-selected=true]</code> usa su variable <code>--soft</code></dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--trend-cell)"></div>
+          <dl><dt>--trend-cell</dt><dd class="value">#FDEAF0</dd><dd class="source">Algoritmos_de_Busqueda.ipynb → celda 2</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--zebra-row)"></div>
+          <dl><dt>--zebra-row</dt><dd class="value">#F5F3FC</dd><dd class="source">Algoritmos_de_Busqueda.ipynb → celda 2</dd></dl>
+        </article>
+      </div>
+    </section>
+
+    <section id="cromo" aria-labelledby="h-cromo">
+      <header>
+        <span class="eyebrow">Nivel 3 · solo panel de pasajero</span>
+        <h3 id="h-cromo">Cromo derivado</h3>
+        <p>El marco de teléfono <strong>no tiene colores propios</strong>: se compone con tokens ya declarados arriba y cada rol queda documentado como derivación. Se usa únicamente en el tablero <code>02-panel-pasajero.html</code> y en la superficie de acceso <code>05-acceso.html</code>.</p>
+      </header>
+      <div class="swatches">
+        <article class="swatch">
+          <div class="chip" style="background: var(--profundo)"></div>
+          <dl><dt>marco del teléfono</dt><dd class="value">--profundo</dd><dd class="source">Derivado: el neutro más oscuro del contrato</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--muted-ui)"></div>
+          <dl><dt>indicador de inicio</dt><dd class="value">--muted-ui</dd><dd class="source">Derivado: neutro medio del prototipo (celda 10)</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--indigo)"></div>
+          <dl><dt>cabecera en degradado</dt><dd class="value">--indigo → --profundo</dd><dd class="source">Derivado: dos tokens de contrato, sin un tercer color</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--coral)"></div>
+          <dl><dt>regla de la cabecera</dt><dd class="value">--coral</dd><dd class="source">Contrato · el mismo rol que la regla del <code>hero</code></dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--hero-microcopy)"></div>
+          <dl><dt>antetítulo de la cabecera</dt><dd class="value">--hero-microcopy</dd><dd class="source">celda 10 (<code>.hero small</code>)</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--fondo)"></div>
+          <dl><dt>bloque de dato móvil</dt><dd class="value">--fondo</dd><dd class="source">Contrato · superficie hundida</dd></dl>
+        </article>
+        <article class="swatch">
+          <div class="chip" style="background: var(--shell); box-shadow: var(--sombra)"></div>
+          <dl><dt>sombra del teléfono</dt><dd class="value">--sombra</dd><dd class="source">Contrato · única elevación declarada</dd></dl>
+        </article>
+      </div>
+    </section>
+
+    <section id="graficos" aria-labelledby="h-graficos">
+      <header>
+        <span class="eyebrow">Nivel 4 · informes y tablas</span>
+        <h3 id="h-graficos">Escala categórica de gráficos</h3>
+        <p>Siete series de <code>LATAM_Equipaje_Patrones_KMeans.ipynb</code> → celda 9. Se usa en informes, nunca en listas operativas.</p>
+      </header>
+      <div class="swatches">
+        <article class="swatch"><div class="chip" style="background: var(--chart-1)"></div><dl><dt>--chart-1</dt><dd class="value">#1B0088</dd><dd class="source">Patrones_KMeans.ipynb → celda 9</dd></dl></article>
+        <article class="swatch"><div class="chip" style="background: var(--chart-2)"></div><dl><dt>--chart-2</dt><dd class="value">#715BA8</dd><dd class="source">Patrones_KMeans.ipynb → celda 9</dd></dl></article>
+        <article class="swatch"><div class="chip" style="background: var(--chart-3)"></div><dl><dt>--chart-3</dt><dd class="value">#655477</dd><dd class="source">Patrones_KMeans.ipynb → celda 9</dd></dl></article>
+        <article class="swatch"><div class="chip" style="background: var(--chart-4)"></div><dl><dt>--chart-4</dt><dd class="value">#0F004F</dd><dd class="source">Patrones_KMeans.ipynb → celda 9</dd></dl></article>
+        <article class="swatch"><div class="chip" style="background: var(--chart-5)"></div><dl><dt>--chart-5</dt><dd class="value">#4D4D4D</dd><dd class="source">Patrones_KMeans.ipynb → celda 9</dd></dl></article>
+        <article class="swatch"><div class="chip" style="background: var(--chart-6)"></div><dl><dt>--chart-6</dt><dd class="value">#5E56A1</dd><dd class="source">Patrones_KMeans.ipynb → celda 9</dd></dl></article>
+        <article class="swatch"><div class="chip" style="background: var(--chart-7)"></div><dl><dt>--chart-7</dt><dd class="value">#8433AF</dd><dd class="source">Patrones_KMeans.ipynb → celda 9</dd></dl></article>
+      </div>
+    </section>
+
+    <section id="tipografia" aria-labelledby="h-tipografia">
+      <header>
+        <span class="eyebrow">Dos roles, sin pasos intermedios</span>
+        <h3 id="h-tipografia">Tipografía</h3>
+        <p>Stacks del sistema declarados en <code>web/src/estilos.css:18-19</code>. LATAM Sans es la tipografía de marca real, propietaria y solo licenciable comercialmente (<span class="mono">blackletra.com/custom/latam-sans</span>): no se carga ni se referencia por URL.</p>
+      </header>
+      <div class="grid-2">
+        <div class="card">
+          <h4>Panel de operador · 14/1,40 y 13/1,30</h4>
+          <div class="type-row">
+            <div class="type-meta">--text-ops-base<br>14px / 1.4</div>
+            <p class="specimen-ops" style="margin: 0">Alerta ALT-90011 pendiente de revisión. El último nodo confirmado es Clasificación llegada.</p>
+          </div>
+          <div class="type-row">
+            <div class="type-meta">--text-ops-data<br>13px / 1.3</div>
+            <p class="specimen-ops-data tabular" style="margin: 0">BAG-900123 · VUE-9152 · 04:00 UTC · 4,286 min</p>
+          </div>
+          <div class="type-row">
+            <div class="type-meta">--text-label<br>13px / 1.3 · 700</div>
+            <span class="specimen-label">Motivo de la decisión</span>
+          </div>
+          <div class="type-row">
+            <div class="type-meta">--text-micro<br>12px / 1.3</div>
+            <span class="specimen-micro">Corte 10/09/2026 04:00 UTC · semilla-2026-11-18</span>
+          </div>
+        </div>
+        <div class="card">
+          <h4>Panel de pasajero · 16/1,50 y 15/1,35</h4>
+          <div class="type-row">
+            <div class="type-meta">--text-pax-base<br>16px / 1.5</div>
+            <p class="specimen-pax" style="margin: 0">Tu maleta fue leída por última vez en la faja de entrega. La confirmación corresponde al personal de rampa.</p>
+          </div>
+          <div class="type-row">
+            <div class="type-meta">--text-pax-data<br>15px / 1.35</div>
+            <p class="specimen-pax-data tabular" style="margin: 0">BAG-912341 · 10/09/2026 03:41 UTC</p>
+          </div>
+          <div class="type-row">
+            <div class="type-meta">--text-mobile-title<br>28,9px / 1.15 · derivado</div>
+            <span class="specimen-mobile">Mi equipaje</span>
+          </div>
+          <div class="type-row">
+            <div class="type-meta">--text-hero<br>34px / 1.15</div>
+            <span class="specimen-hero">Seguimiento</span>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top: var(--space-4)">
+        <h4>Stack y dato tabular</h4>
+        <p style="margin: 0 0 var(--space-2)"><code class="mono">--fuente</code>: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif</p>
+        <p style="margin: 0 0 var(--space-2)"><code class="mono">--mono</code>: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace</p>
+        <table>
+          <caption class="micro" style="text-align: left; padding-bottom: var(--space-2)">Toda cifra, código y hora lleva <code>font-variant-numeric: tabular-nums</code> para que las columnas se comparen de un vistazo.</caption>
+          <thead><tr><th scope="col">Alerta</th><th scope="col">Minutos A*</th><th scope="col">Paso</th><th scope="col">Corte UTC</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">ALT-90011</td><td class="tabular">4,286</td><td class="tabular">3</td><td class="tabular">04:00</td></tr>
+            <tr><td class="mono">ALT-90008</td><td class="tabular">8,620</td><td class="tabular">5</td><td class="tabular">03:22</td></tr>
+            <tr><td class="mono">ALT-90005</td><td class="tabular">2,167</td><td class="tabular">2</td><td class="tabular">02:58</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="espaciado" aria-labelledby="h-espaciado">
+      <header>
+        <span class="eyebrow">Paso de 4 px</span>
+        <h3 id="h-espaciado">Espaciado, radios y sombras</h3>
+        <p>Ocho pasos de espacio, seis radios, una sombra. Filas de 36 px en escritorio y objetivos táctiles de 44 px en móvil.</p>
+      </header>
+      <div class="grid-2">
+        <div class="card">
+          <h4>Espaciado</h4>
+          <div class="spacing-row"><span class="spacing-name">--space-1</span><span class="spacing-value">4px</span><span class="spacing-bar" style="width: 4px"></span></div>
+          <div class="spacing-row"><span class="spacing-name">--space-2</span><span class="spacing-value">8px</span><span class="spacing-bar" style="width: 8px"></span></div>
+          <div class="spacing-row"><span class="spacing-name">--space-3</span><span class="spacing-value">12px</span><span class="spacing-bar" style="width: 12px"></span></div>
+          <div class="spacing-row"><span class="spacing-name">--space-4</span><span class="spacing-value">16px</span><span class="spacing-bar" style="width: 16px"></span></div>
+          <div class="spacing-row"><span class="spacing-name">--space-5</span><span class="spacing-value">24px</span><span class="spacing-bar" style="width: 24px"></span></div>
+          <div class="spacing-row"><span class="spacing-name">--space-6</span><span class="spacing-value">32px</span><span class="spacing-bar" style="width: 32px"></span></div>
+          <div class="spacing-row"><span class="spacing-name">--space-7</span><span class="spacing-value">48px</span><span class="spacing-bar" style="width: 48px"></span></div>
+          <div class="spacing-row"><span class="spacing-name">--space-8</span><span class="spacing-value">64px</span><span class="spacing-bar" style="width: 64px"></span></div>
+          <div class="spacing-row" style="border-top: 1px solid var(--edge-ui); margin-top: var(--space-2); padding-top: var(--space-3)"><span class="spacing-name">--row-height</span><span class="spacing-value">36px</span><span class="micro">Alto de fila de escritorio (36-40 px)</span></div>
+          <div class="spacing-row"><span class="spacing-name">--tap-target</span><span class="spacing-value">44px</span><span class="micro">Objetivo táctil mínimo en móvil</span></div>
+        </div>
+        <div class="card" id="radios">
+          <h4>Radios</h4>
+          <div class="radius-row"><span class="radius-box" style="border-radius: var(--radius-control)"></span><div><span class="mono">--radius-control</span><div class="micro">9px · botones, campos, chips</div></div></div>
+          <div class="radius-row"><span class="radius-box" style="border-radius: var(--radius-shell)"></span><div><span class="mono">--radius-shell</span><div class="micro">10px · cáscara y paneles (web/src/estilos.css:20)</div></div></div>
+          <div class="radius-row"><span class="radius-box" style="border-radius: var(--radius-card)"></span><div><span class="mono">--radius-card</span><div class="micro">14px · tarjetas</div></div></div>
+          <div class="radius-row"><span class="radius-box" style="border-radius: var(--radius-pill)"></span><div><span class="mono">--radius-pill</span><div class="micro">100px · insignias y píldoras</div></div></div>
+          <div class="radius-row"><span class="radius-box" style="width: 72px; height: 72px; border-radius: var(--radius-panel); border-color: var(--gris)"></span><div><span class="mono">--radius-panel</span><div class="micro">20px · marco de teléfono y cáscaras de demostración (celda 10, <code>#latam-app</code>)</div></div></div>
+          <h4 style="margin-top: var(--space-4)">Sombras</h4>
+          <div class="shadow-row"><span class="shadow-box" style="box-shadow: var(--sombra)"></span><div><span class="mono">--sombra</span><div class="micro">0 1px 2px rgb(15 0 79 / 8%), 0 6px 18px rgb(15 0 79 / 6%) · web/src/estilos.css:21</div></div></div>
+          <div class="shadow-row"><span class="shadow-box" style="box-shadow: var(--sombra)"></span><div><span class="mono">--sombra</span><div class="micro">La misma elevación para tarjetas, paneles y marco de teléfono: no hay una segunda sombra</div></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="controles" aria-labelledby="h-controles">
+      <header>
+        <span class="eyebrow">Cada estado es visible y distinto</span>
+        <h3 id="h-controles">Controles y estados</h3>
+        <p>Predeterminado, hover, foco de teclado, seleccionado, deshabilitado y cargando. El foco nunca se elimina y no se confunde con la selección: el foco es un anillo coral de 3 px por fuera, la selección es relleno índigo tenue con filete interior.</p>
+      </header>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Acción primaria</h4>
+          <div class="state-grid">
+            <div class="state-cell"><span class="state-name">default</span><button type="button" class="btn btn-primary">Confirmar entrega</button></div>
+            <div class="state-cell"><span class="state-name">hover</span><button type="button" class="btn btn-primary is-hover">Confirmar entrega</button></div>
+            <div class="state-cell"><span class="state-name">foco</span><button type="button" class="btn btn-primary is-focus">Confirmar entrega</button></div>
+            <div class="state-cell"><span class="state-name">cargando</span><button type="button" class="btn btn-primary" disabled aria-busy="true">Registrando…</button></div>
+            <div class="state-cell"><span class="state-name">deshabilitado</span><button type="button" class="btn btn-primary" disabled>Confirmar entrega</button></div>
+          </div>
+          <p class="micro" style="margin: var(--space-3) 0 0">Deshabilitado por una razón visible: «La alerta ya tiene una decisión registrada». Un control deshabilitado no recibe foco, así que el motivo vive junto a él.</p>
+        </div>
+
+        <div class="card">
+          <h4>Acción secundaria</h4>
+          <div class="state-grid">
+            <div class="state-cell"><span class="state-name">default</span><button type="button" class="btn btn-secondary">Copiar traza</button></div>
+            <div class="state-cell"><span class="state-name">hover</span><button type="button" class="btn btn-secondary is-hover">Copiar traza</button></div>
+            <div class="state-cell"><span class="state-name">foco</span><button type="button" class="btn btn-secondary is-focus">Copiar traza</button></div>
+            <div class="state-cell"><span class="state-name">deshabilitado</span><button type="button" class="btn btn-secondary" disabled>Copiar traza</button></div>
+            <div class="state-cell"><span class="state-name">error</span><span class="error-text">No se pudo copiar. Selecciona el texto.</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4>Chip de filtro</h4>
+          <div class="state-grid">
+            <div class="state-cell"><span class="state-name">default</span><button type="button" class="chip-control">Prioridad ALTA</button></div>
+            <div class="state-cell"><span class="state-name">hover</span><button type="button" class="chip-control is-hover">Prioridad ALTA</button></div>
+            <div class="state-cell"><span class="state-name">seleccionado</span><button type="button" class="chip-control" aria-pressed="true">Prioridad ALTA</button></div>
+            <div class="state-cell"><span class="state-name">foco</span><button type="button" class="chip-control is-focus">Prioridad ALTA</button></div>
+            <div class="state-cell"><span class="state-name">deshabilitado</span><button type="button" class="chip-control" disabled>Prioridad ALTA</button></div>
+          </div>
+          <p class="micro" style="margin: var(--space-3) 0 0">El chip se anuncia como botón, no como insignia: cambia el filtro de la lista.</p>
+        </div>
+
+        <div class="card">
+          <h4>Pestaña</h4>
+          <div class="tabs" role="tablist" aria-label="Agentes">
+            <button type="button" class="tab" aria-selected="true">Centinela de Rampa</button>
+            <button type="button" class="tab" aria-selected="false">Copiloto de Equipaje</button>
+            <button type="button" class="tab is-focus" aria-selected="false">Con foco</button>
+          </div>
+          <p class="micro" style="margin: var(--space-3) 0 0">Activa: fondo <code>--fondo</code>, texto <code>--indigo</code> y subrayado <code>--coral</code> de 3 px. Inactiva: <code>--muted-ui</code>.</p>
+          <h4 style="margin-top: var(--space-4)">Insignias</h4>
+          <div class="nav-strip">
+            <span class="badge">Datos simulados</span>
+            <span class="badge">Corte 04:00 UTC</span>
+            <span class="badge is-alert">Prioridad ALTA</span>
+            <span class="badge is-alert">Requiere atención humana</span>
+            <span class="badge">Modo estructurado</span>
+          </div>
+          <p class="micro" style="margin: var(--space-3) 0 0">Toda insignia lleva texto; nunca informa solo por color.</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: var(--space-4)">
+        <h4>Campos de formulario</h4>
+        <div class="grid-3">
+          <div class="field">
+            <label for="sel-aero">Aeropuerto</label>
+            <select class="select" id="sel-aero">
+              <option>LIM · Lima</option>
+              <option>SCL · Santiago</option>
+            </select>
+            <span class="hint">Tu operación está limitada a LIM.</span>
+          </div>
+          <div class="field">
+            <label for="sel-foco">Pestaña con foco</label>
+            <select class="select is-focus" id="sel-foco">
+              <option>LIM · Lima</option>
+            </select>
+            <span class="hint">Anillo coral de 3 px con desplazamiento de 1 px.</span>
+          </div>
+          <div class="field">
+            <label for="sel-roto" id="lbl-roto">Motivo de la decisión</label>
+            <textarea class="textarea is-error-field" id="sel-roto" aria-invalid="true" aria-describedby="err-roto"></textarea>
+            <span class="error-text" id="err-roto">La petición no cumple el contrato: el motivo no puede quedar vacío.</span>
+          </div>
+          <div class="field">
+            <label for="sel-off">Campo deshabilitado</label>
+            <input class="input is-disabled-field" id="sel-off" value="Solo lectura" disabled>
+            <span class="hint">Sin motivo visible no se deshabilita un campo; aquí el motivo es que la decisión ya está registrada.</span>
+          </div>
+          <div class="field">
+            <label for="sel-hover">Campo en hover</label>
+            <input class="input is-hover-field" id="sel-hover" value="LIM">
+            <span class="hint">El borde pasa a <code>--indigo</code>.</span>
+          </div>
+          <div class="field">
+            <label for="sel-plano">Campo predeterminado</label>
+            <input class="input" id="sel-plano" value="BAG-900123">
+            <span class="hint">Borde <code>--input-border</code>, radio 9 px, relleno 9 px.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="datos" aria-labelledby="h-datos">
+      <header>
+        <span class="eyebrow">Seis estados, nunca un vacío silencioso</span>
+        <h3 id="h-datos">Filas, bandas y estados de datos</h3>
+        <p>Fila de alerta en sus estados; avisos, error, esqueleto y vacío. La lista nunca muestra el puntaje de riesgo: el riesgo vive solo en el detalle.</p>
+      </header>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Fila de alerta</h4>
+          <div style="display: grid; gap: var(--space-2)">
+            <div class="state-name">default</div>
+            <button type="button" class="alert-row" data-priority="ALTA">
+              <span class="rail-mark" aria-hidden="true"></span>
+              <span class="row-main"><span class="row-id">ALT-90011</span><span class="row-sub">Entrega no confirmada · VUE-9152 · BAG-900123</span></span>
+              <span class="badge is-alert">ALTA</span>
+            </button>
+            <div class="state-name">hover</div>
+            <button type="button" class="alert-row is-hover" data-priority="MEDIA">
+              <span class="rail-mark" aria-hidden="true"></span>
+              <span class="row-main"><span class="row-id">ALT-90008</span><span class="row-sub">Carga sin escaneo · VUE-9104 · BAG-900417</span></span>
+              <span class="badge">MEDIA</span>
+            </button>
+            <div class="state-name">seleccionado (aria-current)</div>
+            <button type="button" class="alert-row is-selected" data-priority="ALTA" aria-current="true">
+              <span class="rail-mark" aria-hidden="true"></span>
+              <span class="row-main"><span class="row-id">ALT-90005</span><span class="row-sub">Entrega no confirmada · VUE-9177 · BAG-900288</span></span>
+              <span class="badge is-alert">ALTA</span>
+            </button>
+            <div class="state-name">foco de teclado</div>
+            <button type="button" class="alert-row is-focus" data-priority="MEDIA">
+              <span class="rail-mark" aria-hidden="true"></span>
+              <span class="row-main"><span class="row-id">ALT-90003</span><span class="row-sub">Carga sin escaneo · VUE-9138 · BAG-900651</span></span>
+              <span class="badge">MEDIA</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4>Banda de riesgo · variante sin puntaje</h4>
+          <div class="metric-band">
+            <div class="metric"><span>Disponibilidad</span><b>No disponible</b></div>
+            <div class="metric"><span>Modelo</span><b>SVM-RBF-C0.1</b></div>
+            <div class="metric"><span>Corte de la alerta</span><b>04:00 UTC</b></div>
+          </div>
+          <p class="notice">La predicción no estaba disponible al corte de la alerta.</p>
+          <p class="micro" style="margin: var(--space-2) 0 0">Nunca se pinta el puntaje de rojo ni de verde: no existe token de riesgo.</p>
+
+          <h4 style="margin-top: var(--space-4)">Variante con puntaje publicado</h4>
+          <div class="metric-band">
+            <div class="metric"><span>Margen</span><b class="tabular">−0,4127</b></div>
+            <div class="metric"><span>Umbral</span><b class="tabular">−0,2381</b></div>
+            <div class="metric"><span>Comparación</span><b>Por debajo del umbral</b></div>
+          </div>
+          <p class="notice">Margen, umbral, modelo y corte siempre juntos. <span class="micro">supera_umbral informa; la revisión la ordena el operador.</span></p>
+
+          <h4 style="margin-top: var(--space-4)">Ruta A* · 4,286 min</h4>
+          <ol class="route">
+            <li><span class="step">1</span><span><strong>Clasificación llegada</strong><small>LIM03</small></span></li>
+            <li><span class="step">2</span><span><strong>Inspección secundaria</strong><small>LIM04</small></span></li>
+            <li><span class="step">3</span><span><strong>Faja de entrega</strong><small>LIM06</small></span></li>
+          </ol>
+          <p class="micro" style="margin: var(--space-2) 0 0">El último paso es un destino de verificación; la confirmación corresponde al personal de rampa.</p>
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-top: var(--space-4)">
+        <div class="card">
+          <h4>cargando</h4>
+          <div class="skeleton" aria-busy="true" aria-label="Cargando alertas de LIM">
+            <span class="skeleton-line"></span>
+            <span class="skeleton-line"></span>
+            <span class="skeleton-line"></span>
+          </div>
+          <p class="micro" style="margin: var(--space-3) 0 0">Esqueleto con espacio estable. La animación se anula con <code>prefers-reduced-motion: reduce</code>.</p>
+        </div>
+        <div class="card">
+          <h4>datos + avisos[]</h4>
+          <div class="aviso-band">
+            <ul>
+              <li data-nivel="info">La respuesta combina estado confirmado y procedimiento documental.</li>
+              <li data-nivel="atencion">El último paso es un destino de verificación; la confirmación corresponde al personal de rampa.</li>
+            </ul>
+          </div>
+          <p class="micro" style="margin: var(--space-3) 0 0">El nivel <code>atencion</code> añade filete coral y una viñeta con forma distinta, no solo color.</p>
+        </div>
+        <div class="card">
+          <h4>error</h4>
+          <div class="error-block">
+            <p class="error-message">El almacén de datos no responde. Reintenta en unos segundos.</p>
+            <p class="error-trace">Código <code>DEPENDENCIA_NO_DISPONIBLE</code> · traza <code>0b7d9c22-5a41-4d33-8f60-77c9de1a2b03</code></p>
+            <p style="margin: var(--space-2) 0 0"><button type="button" class="btn btn-secondary">Copiar traza</button></p>
+          </div>
+          <p class="micro" style="margin: var(--space-3) 0 0">Mensaje textual de <code>AGENT.md:265-273</code> más el identificador de traza copiable.</p>
+        </div>
+        <div class="card">
+          <h4>sin datos</h4>
+          <p class="empty">No hay alertas abiertas para LIM al corte 10/09/2026 04:00 UTC.</p>
+          <p class="micro" style="margin: var(--space-3) 0 0">Estado explícito: nunca un panel en blanco. Distinto de «sin resultados» con filtros activos.</p>
+        </div>
+        <div class="card">
+          <h4>sin resultados</h4>
+          <p class="empty">Ninguna alerta coincide con los filtros «Prioridad ALTA» y «Entrega no confirmada».</p>
+          <p style="margin: var(--space-2) 0 0"><button type="button" class="btn btn-ghost">Limpiar filtros</button></p>
+        </div>
+        <div class="card">
+          <h4>dato real en cero</h4>
+          <div class="metric-band" style="grid-template-columns: 1fr">
+            <div class="metric"><span>Alertas generadas en el último paso</span><b class="tabular">0</b></div>
+          </div>
+          <p class="micro" style="margin: var(--space-3) 0 0">Un <code>0</code> real se dice como cero; un dato ausente se dice «no disponible», nunca cero.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="movil" aria-labelledby="h-movil">
+      <header>
+        <span class="eyebrow">Solo panel de pasajero</span>
+        <h3 id="h-movil">Marco móvil y mensajes del copiloto</h3>
+        <p>Marco derivado de tokens permitidos, con cabecera degradada, objetivo táctil de 44 px y bloques de dato móvil en <code>--fondo</code>.</p>
+      </header>
+      <div class="grid-3">
+        <div class="card">
+          <h4>Marco de teléfono</h4>
+          <div class="phone-sample">
+            <div class="phone-head">
+              <small>LATAM Equipaje / Mi viaje</small>
+              <b>Mi equipaje</b>
+            </div>
+            <div class="phone-body">
+              <div class="mobile-card">
+                <small>Etiqueta de equipaje</small>
+                <b>BAG-912341</b>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h4>Bloque de dato móvil</h4>
+          <div class="mobile-card">
+            <small>Última lectura confirmada</small>
+            <b>Faja de entrega</b>
+            <span class="micro">10/09/2026 03:41 UTC</span>
+          </div>
+          <div class="notice">
+            <p style="margin: 0">El corte de la consulta es <strong class="tabular">10/09/2026 04:12 UTC</strong>.</p>
+          </div>
+        </div>
+        <div class="card">
+          <h4>Mensajes del copiloto</h4>
+          <div style="display: grid; gap: var(--space-2)">
+            <div class="message" style="background: var(--indigo); color: var(--superficie); justify-self: end">¿Dónde está mi maleta BAG-912341?</div>
+            <div class="message">
+              <strong>Entrega en faja registrada</strong>
+              <p style="margin: var(--space-1) 0 0">Última lectura confirmada: entrega en faja, Faja de entrega, 10/09/2026 03:41 UTC.</p>
+              <small>Fuente ESCANEO · Entrega en faja · Faja de entrega</small>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notice" style="margin-top: var(--space-4)">
+        <p style="margin: 0"><strong>LATAM Sans</strong> es la tipografía de marca real: propietaria, licenciable solo comercialmente en <span class="mono">blackletra.com/custom/latam-sans</span>. No se carga aquí porque <code>AGENT.md:1083</code> exige sans del sistema y el tablero prohíbe fuentes remotas.</p>
+      </div>
+    </section>
+
+    <footer class="board-foot">
+      <p>Fuentes: <code>AGENT.md:844-1087</code>, <code>web/src/estilos.css</code>, <code>notebooks/LATAM_Equipaje_Sistema_Multiagente.ipynb</code> → celda 10 y las celdas de matplotlib citadas en <code>design/system.md</code>. El cuaderno del panel con credenciales de trabajo está excluido por <code>AGENT.md</code> §1.3 y no se cita. Documento de contraste y divergencias: <code>design/system.md</code>.</p>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

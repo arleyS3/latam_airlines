@@ -28,6 +28,12 @@ Reglas de la prueba:
       la misma secuencia, reservada a la prueba que **confirma** la generación
       para comparar la huella de la semilla desde otra sesión.
 
+  ``latam_generador_tardia``
+      la secuencia **sin** ``018``: ``001``–``004``, la semilla, ``010`` y
+      ``015``, con operación real ya fabricada y alertas ya derivadas. Es la
+      base que reproduce a la del piloto —generó antes de que existiera la
+      migración de la verdad— y sobre la que el test aplica ``018``.
+
 - Los privilegios por defecto se simulan **antes** de aplicar ``010``, para que
   la prueba compruebe que la migración retira de verdad los ``GRANT`` que
   Supabase concede a ``anon``, ``authenticated`` y ``service_role`` sobre las
@@ -73,6 +79,11 @@ BASE_PAR = "latam_generador_par"
 #: la huella se lee desde otra sesión, así que el resto de las pruebas nunca la
 #: usa y su estado no contamina a las demás.
 BASE_LIBRE = "latam_generador_libre"
+#: Base propia de la verdad retroactiva: generó con ``015`` **antes** de que
+#: existiera ``018``, así que el test comprueba que el backfill no deja ninguna
+#: maleta vieja sin etiqueta. El resto de las pruebas nunca la usa, de modo que
+#: aplicar ``018`` sobre ella no altera el estado compartido.
+BASE_TARDIA = "latam_generador_tardia"
 USUARIO = "postgres"
 
 

@@ -57,7 +57,7 @@ from app.servicios.documentos import (  # noqa: E402  (import tras fijar sys.pat
     NGRAMA_MIN,
     UMBRAL_SIMILITUD,
     ErrorBaseConocimiento,
-    cargar_base_conocimiento,
+    cargar_base_conocimiento_archivo,
     ngramas_char_wb,
     normalizar,
     puntuar,
@@ -120,7 +120,7 @@ class CasoBaseTemporal(unittest.TestCase):
         return ruta
 
     def cargar(self, contenido: object):
-        return cargar_base_conocimiento(self.escribir(contenido))
+        return cargar_base_conocimiento_archivo(self.escribir(contenido))
 
 
 # ---------------------------------------------------------------------------
@@ -257,7 +257,7 @@ class PruebasNormalizacion(unittest.TestCase):
 
 class PruebasCarga(CasoBaseTemporal):
     def test_semilla_v11_trae_ocho_documentos_y_los_cinco_requeridos(self) -> None:
-        base = cargar_base_conocimiento(BASE_CONOCIMIENTO)
+        base = cargar_base_conocimiento_archivo(BASE_CONOCIMIENTO)
 
         self.assertEqual(len(base.documentos), 8)
         for requerido in IDS_REQUERIDOS:
@@ -391,7 +391,7 @@ class PruebasCarga(CasoBaseTemporal):
 
     def test_archivo_inexistente_falla(self) -> None:
         with self.assertRaises(ErrorBaseConocimiento) as contexto:
-            cargar_base_conocimiento(self.directorio / "no_existe.json")
+            cargar_base_conocimiento_archivo(self.directorio / "no_existe.json")
 
         self.assertIn("no_existe.json", str(contexto.exception))
 
@@ -417,7 +417,7 @@ class PruebasCarga(CasoBaseTemporal):
     def test_nombre_de_archivo_por_defecto_en_directorio(self) -> None:
         self.escribir(base_json([documento(f"DOC-{n:03d}", f"pregunta {n}") for n in range(1, 6)]))
 
-        base = cargar_base_conocimiento(self.directorio)
+        base = cargar_base_conocimiento_archivo(self.directorio)
 
         self.assertEqual(len(base.documentos), 5)
 
@@ -529,7 +529,7 @@ class PruebasTfidf(CasoBaseTemporal):
             ),
         ]
         ruta = self.escribir(base_json(documentos))
-        base = cargar_base_conocimiento(ruta)
+        base = cargar_base_conocimiento_archivo(ruta)
 
         preguntas = [
             "¿Qué significa que mi equipaje ingresó a la cinta?",
@@ -556,7 +556,7 @@ class PruebasTfidf(CasoBaseTemporal):
                     )
 
     def test_similitud_de_la_propia_frase_es_uno(self) -> None:
-        base = cargar_base_conocimiento(BASE_CONOCIMIENTO)
+        base = cargar_base_conocimiento_archivo(BASE_CONOCIMIENTO)
         for requerido in IDS_REQUERIDOS:
             with self.subTest(documento=requerido):
                 pregunta = base.documentos[requerido].pregunta
@@ -567,7 +567,7 @@ class PruebasTfidf(CasoBaseTemporal):
                 self.assertAlmostEqual(recuperacion.similitud, 1.0, places=12)
 
     def test_similitudes_quedan_en_el_intervalo_unitario(self) -> None:
-        base = cargar_base_conocimiento(BASE_CONOCIMIENTO)
+        base = cargar_base_conocimiento_archivo(BASE_CONOCIMIENTO)
         for pregunta in ("maleta", "avión", "¿Qué significa un escaneo faltante?", "xyz"):
             with self.subTest(pregunta=pregunta):
                 for puntaje in puntuar(base, pregunta):
@@ -684,7 +684,7 @@ class PruebasUmbralMargen(CasoBaseTemporal):
 class PruebasRecuperacionSemilla(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.base = cargar_base_conocimiento(BASE_CONOCIMIENTO)
+        cls.base = cargar_base_conocimiento_archivo(BASE_CONOCIMIENTO)
 
     def test_pregunta_oficial_cita_su_documento(self) -> None:
         for requerido in IDS_REQUERIDOS:
@@ -756,7 +756,7 @@ class PruebasRecuperacionSemilla(unittest.TestCase):
     def test_dataset_de_solo_lectura(self) -> None:
         antes = hashlib.sha256(BASE_CONOCIMIENTO.read_bytes()).hexdigest()
 
-        base = cargar_base_conocimiento(BASE_CONOCIMIENTO)
+        base = cargar_base_conocimiento_archivo(BASE_CONOCIMIENTO)
         recuperar(base, "¿Qué significa un escaneo faltante?")
 
         despues = hashlib.sha256(BASE_CONOCIMIENTO.read_bytes()).hexdigest()

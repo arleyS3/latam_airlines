@@ -98,6 +98,7 @@ importan dentro del manejador.
 from __future__ import annotations
 
 from pathlib import Path
+import threading
 from typing import Any, Optional
 
 from fastapi import APIRouter, Header, Request, Response
@@ -124,6 +125,7 @@ from app.seguridad.limites_http import IdentidadConCopiloto
 from app.servicios import orquestador
 from app.servicios.copiloto import PeticionInvalida
 from app.servicios.documentos import (
+    RUTA_CATALOGO_POR_OMISION,
     ErrorBaseConocimiento,
     cargar_base_conocimiento,
 )
@@ -142,13 +144,10 @@ ATRIBUTO_BASE = "base_conocimiento"
 #: Existe para que las pruebas inyecten un transporte falso: en producción no
 #: se define y el clasificador usa su transporte HTTP de biblioteca estándar.
 ATRIBUTO_TRANSPORTE = "transporte_clasificador"
-#: JSON local aprobado del Copiloto (§6.2: ``base_conocimiento.json``).
-RUTA_BASE_CONOCIMIENTO = (
-    Path(__file__).resolve().parents[3]
-    / "datasets"
-    / "agentes"
-    / "base_conocimiento.json"
-)
+#: Catálogo versionado del Copiloto (§6.2: ``base_conocimiento.json``).
+#: La ruta la resuelve el lector (`app.servicios.documentos`), no el router: con
+#: almacén configurado no se abre, y sin él es el archivo por omisión.
+RUTA_BASE_CONOCIMIENTO = RUTA_CATALOGO_POR_OMISION
 
 #: Aviso de la respuesta mixta (§5.2, texto exacto).
 AVISO_RESPUESTA_MIXTA = Aviso(
@@ -157,22 +156,36 @@ AVISO_RESPUESTA_MIXTA = Aviso(
     mensaje="La respuesta combina estado confirmado y procedimiento documental.",
 )
 
+#: Cerrojo del arranque perezoso de la base documental. La primera petición
+#: carga el catálogo y las concurrentes esperan a que esté: sin él, cuatro
+#: peticiones simultáneas abren cuatro conexiones para el mismo resultado.
+_CANDADO = threading.Lock()
+
 router = APIRouter(tags=["copiloto"])
 
 
 def _base_documental(app: Any) -> Any:
-    """Base de conocimiento local de la app, cargada una sola vez (§6.2).
+    """Base de conocimiento de la app, cargada una sola vez (§6.2).
 
     Se guarda en ``app.state`` para que la primera petición la cargue y las
-    siguientes la reutilicen; las pruebas pueden inyectar la suya. El archivo
-    es de solo lectura y su error de carga es un fallo de despliegue.
+    siguientes la reutilicen; las pruebas pueden inyectar la suya. La fuente la
+    decide el lector: el almacén si hay ``DATABASE_URL`` y, solo sin él, el
+    archivo versionado. Su error de carga es un fallo de despliegue.
+
+    Doble comprobación con cerrojo, igual que ``app/db/pool.py``: la primera
+    petición construye y las concurrentes esperan y reutilizan, sin abrir una
+    conexión cada una.
     """
 
     base = getattr(app.state, ATRIBUTO_BASE, None)
-    if base is None:
-        base = cargar_base_conocimiento(RUTA_BASE_CONOCIMIENTO)
-        setattr(app.state, ATRIBUTO_BASE, base)
-    return base
+    if base is not None:
+        return base
+    with _CANDADO:
+        base = getattr(app.state, ATRIBUTO_BASE, None)
+        if base is None:
+            base = cargar_base_conocimiento()
+            setattr(app.state, ATRIBUTO_BASE, base)
+        return base
 
 
 def _detalle_ruta(request: Request) -> dict[str, Any]:

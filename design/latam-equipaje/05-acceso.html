@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acceso con enlace por correo · LATAM Equipaje</title>
+<style>
+  :root {
+    /* contrato (AGENT.md:1083 · web/src/estilos.css:9-17) — sin colores nuevos */
+    --indigo: #1B0088;
+    --coral: #ED1650;
+    --profundo: #0F004F;
+    --gris: #4D4D4D;
+    --grilla: #DCD7EF;
+    --fondo: #F5F3FB;
+    --superficie: #FFFFFF;
+    --coral-tenue: #FDE8EE;
+    --indigo-tenue: #ECE7FB;
+    /* extensión (cuadernos, celdas de interfaz) */
+    --muted-ui: #595473;
+    --edge-ui: #E1DBEE;
+    --shell: #F9F8FD;
+    --badge-bg: #EEE8FF;
+    --alert-badge-bg: #FFE7EF;
+    --alert-badge-text: #9B0735;
+    --input-border: #BCB2D5;
+    --primary-hover: #3212AC;
+    /* tipografía, espacio, radio, sombra */
+    --fuente: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --text-hero: 34px;
+    --text-mobile-title: calc(var(--text-hero) * 0.85);
+    --text-title: 19px;
+    --text-label: 13px;
+    --text-micro: 12px;
+    --text-base: 16px;
+    --leading-base: 1.5;
+    --text-data: 15px;
+    --leading-data: 1.4;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --radius-shell: 10px;
+    --radius-card: 14px;
+    --radius-control: 9px;
+    --radius-pill: 100px;
+    --sombra: 0 1px 2px rgb(15 0 79 / 8%), 0 6px 18px rgb(15 0 79 / 6%);
+    --tap-target: 44px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: var(--fuente);
+    font-size: var(--text-base);
+    line-height: var(--leading-base);
+    color: var(--profundo);
+    background: var(--fondo);
+  }
+
+  :focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
+  h1, h2, h3, p, ul, ol, figure { margin: 0; }
+  ul, ol { padding: 0; list-style: none; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .micro { font-size: var(--text-micro); line-height: 1.45; color: var(--gris); }
+
+  .skip {
+    position: absolute; left: var(--space-3); top: -64px; z-index: 5;
+    background: var(--superficie); border: 1px solid var(--indigo);
+    border-radius: var(--radius-control); padding: var(--space-2) var(--space-3);
+    font-weight: 700; color: var(--indigo); text-decoration: none;
+  }
+  .skip:focus { top: var(--space-2); }
+
+  /* ---------- escenario de 390 px ---------- */
+  .stage { width: 390px; max-width: 100%; margin: 0 auto; padding: 0 0 var(--space-6); }
+  .stage-label {
+    display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3);
+    align-items: baseline; justify-content: space-between;
+    padding: var(--space-2) var(--space-3) 0;
+    font-size: var(--text-micro); color: var(--muted-ui);
+  }
+  .stage-label .eyebrow {
+    font-size: var(--text-micro); font-weight: 700; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--muted-ui);
+  }
+  .stage-label .size { font-family: var(--mono); color: var(--indigo); font-weight: 700; }
+
+  .screen {
+    min-height: 844px;
+    display: flex; flex-direction: column;
+    background: var(--superficie);
+    border-top: 1px solid var(--edge-ui);
+    border-bottom: 1px solid var(--edge-ui);
+    box-shadow: var(--sombra);
+  }
+
+  /* ---------- cabecera y contenido de acceso ---------- */
+  .access-head { padding: var(--space-5) var(--space-5) var(--space-3); }
+  .brand { font-size: var(--text-base); font-weight: 700; letter-spacing: -0.01em; }
+  .brand span { font-weight: 600; color: var(--gris); }
+  .access-scope { margin-top: var(--space-1); font-size: var(--text-micro); line-height: 1.4; color: var(--muted-ui); }
+
+  .access-main { flex: 1; padding: var(--space-4) var(--space-5) var(--space-5); display: grid; gap: var(--space-5); align-content: start; }
+  .access-main h1 {
+    font-size: var(--text-mobile-title); line-height: 1.15; letter-spacing: -0.04em;
+  }
+  .access-sub { margin-top: var(--space-2); font-size: var(--text-data); line-height: var(--leading-data); color: var(--muted-ui); max-width: 34ch; }
+
+  .access-form { display: grid; gap: var(--space-3); }
+  .field { display: grid; gap: var(--space-1); }
+  .field-label { font-size: var(--text-label); font-weight: 700; line-height: 1.3; }
+  .field-input {
+    font: inherit; font-size: var(--text-base);
+    color: var(--profundo); background: var(--superficie);
+    border: 1px solid var(--input-border); border-radius: var(--radius-control);
+    min-height: 48px; padding: var(--space-3) var(--space-3);
+    width: 100%; min-width: 0;
+  }
+  .field-input::placeholder { color: var(--muted-ui); opacity: 1; }
+  .field-input:hover { border-color: var(--indigo); }
+  .field-input[aria-invalid="true"] { border: 2px solid var(--coral); padding: calc(var(--space-3) - 1px); }
+  .field-hint { font-size: var(--text-micro); line-height: 1.45; color: var(--muted-ui); }
+  .field-error { font-size: var(--text-micro); line-height: 1.45; font-weight: 700; color: var(--alert-badge-text); }
+
+  .action-primary {
+    font: inherit; font-size: var(--text-base); font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; text-align: center;
+    min-height: 48px; padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-control); border: 1px solid var(--indigo);
+    background: var(--indigo); color: var(--superficie); cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+  .action-primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+  .action-primary:disabled { background: var(--grilla); border-color: var(--grilla); color: var(--gris); cursor: not-allowed; }
+  .btn-quiet {
+    font: inherit; font-size: var(--text-data); font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; text-align: center;
+    min-height: var(--tap-target); padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-control); border: 1px solid var(--edge-ui);
+    background: var(--superficie); color: var(--indigo); cursor: pointer;
+  }
+  .btn-quiet:hover { background: var(--fondo); border-color: var(--indigo); }
+
+  .link-quiet {
+    display: inline-flex; align-items: center; min-height: var(--tap-target);
+    color: var(--indigo); font-weight: 700; font-size: var(--text-data);
+    text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px;
+  }
+  .link-quiet:hover { color: var(--primary-hover); }
+
+  .access-note { font-size: var(--text-micro); line-height: 1.5; color: var(--muted-ui); }
+  .access-support { margin-top: calc(-1 * var(--space-3)); }
+
+  .access-foot {
+    border-top: 1px solid var(--edge-ui); background: var(--shell);
+    padding: var(--space-3) var(--space-5);
+    display: grid; gap: var(--space-1);
+    font-size: var(--text-micro); line-height: 1.5; color: var(--gris);
+  }
+
+  /* ---------- estados como variantes visibles ---------- */
+  .states { padding: var(--space-4) var(--space-3) var(--space-6); display: grid; gap: var(--space-4); }
+  .states > header { display: grid; gap: var(--space-1); }
+  .states > header h2 { font-size: 20px; line-height: 1.2; letter-spacing: -0.02em; }
+  .states > header p { font-size: var(--text-data); line-height: var(--leading-data); color: var(--muted-ui); }
+
+  .variant {
+    background: var(--superficie); border: 1px solid var(--edge-ui);
+    border-radius: var(--radius-card); overflow: hidden;
+  }
+  .variant-head {
+    display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2);
+    align-items: baseline; justify-content: space-between;
+    padding: var(--space-2) var(--space-3);
+    background: var(--shell); border-bottom: 1px solid var(--edge-ui);
+  }
+  .variant-head h3 { font-family: var(--mono); font-size: var(--text-micro); color: var(--indigo); }
+  .variant-head p { font-size: var(--text-micro); line-height: 1.3; color: var(--muted-ui); max-width: 26ch; text-align: right; }
+  .variant-body { padding: var(--space-4); display: grid; gap: var(--space-3); align-content: start; }
+
+  .state-title { font-size: var(--text-title); line-height: 1.3; letter-spacing: -0.01em; }
+  .state-lead { font-size: var(--text-data); line-height: var(--leading-data); color: var(--profundo); }
+
+  /* Marcador, no dato impreso: la caducidad la informa el servicio de acceso. */
+  .vigencia {
+    display: inline-block;
+    font-family: var(--mono); font-size: var(--text-micro); font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--indigo); background: var(--fondo);
+    border: 1px dashed var(--grilla); border-radius: var(--radius-pill);
+    padding: 0 var(--space-2); white-space: nowrap;
+  }
+
+  .state-alert {
+    background: var(--coral-tenue); border: 1px solid var(--coral);
+    border-radius: var(--radius-control); padding: var(--space-3);
+    display: grid; gap: var(--space-1);
+  }
+  .state-alert strong { font-size: var(--text-data); line-height: var(--leading-data); }
+  .state-alert p { font-size: var(--text-data); line-height: var(--leading-data); }
+
+  .error-block {
+    background: var(--coral-tenue); border: 1px solid var(--coral);
+    border-radius: var(--radius-control); padding: var(--space-3);
+    display: grid; gap: var(--space-2);
+  }
+  .error-block strong { font-size: var(--text-data); line-height: var(--leading-data); }
+  .error-block p { font-size: var(--text-data); line-height: var(--leading-data); }
+  .error-block .trace { font-size: var(--text-micro); line-height: 1.45; color: var(--gris); }
+
+  .progress {
+    height: 6px; border-radius: var(--radius-pill);
+    background: var(--indigo-tenue); overflow: hidden;
+  }
+  .progress > span { display: block; height: 100%; width: 55%; border-radius: var(--radius-pill); background: var(--indigo); }
+
+  .role-hints { display: grid; gap: var(--space-1); }
+  .role-hints li { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); font-size: var(--text-data); line-height: var(--leading-data); color: var(--muted-ui); }
+  .role-hints b { color: var(--profundo); }
+
+  /* ---------- a dónde llega cada rol ---------- */
+  .roles { padding: 0 var(--space-3) var(--space-6); display: grid; gap: var(--space-3); }
+  .roles > header { display: grid; gap: var(--space-1); padding: var(--space-2) 0; }
+  .roles > header h2 { font-size: 20px; line-height: 1.2; letter-spacing: -0.02em; }
+  .roles > header p { font-size: var(--text-data); line-height: var(--leading-data); color: var(--muted-ui); }
+
+  .role-card {
+    background: var(--superficie); border: 1px solid var(--edge-ui);
+    border-radius: var(--radius-card); padding: var(--space-4);
+    display: grid; gap: var(--space-1);
+  }
+  .role-card .role-name {
+    display: inline-flex; align-items: center; align-self: start; justify-self: start;
+    background: var(--badge-bg); color: var(--indigo);
+    border-radius: var(--radius-pill); padding: 3px 10px;
+    font-size: var(--text-micro); font-weight: 700;
+  }
+  .role-card h3 { font-size: var(--text-title); line-height: 1.3; letter-spacing: -0.01em; margin-top: var(--space-1); }
+  .role-card p { font-size: var(--text-data); line-height: var(--leading-data); color: var(--profundo); }
+  .role-card .role-limit { font-size: var(--text-micro); line-height: 1.45; color: var(--muted-ui); }
+
+  .board-foot {
+    padding: var(--space-4) var(--space-3) var(--space-6);
+    border-top: 1px solid var(--edge-ui);
+    display: grid; gap: var(--space-2);
+    font-size: var(--text-micro); line-height: 1.55; color: var(--gris);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#acceso">Saltar a la pantalla de acceso</a>
+
+<div class="stage">
+  <figure style="margin: 0">
+  <div class="screen">
+    <header class="access-head">
+      <p class="brand">LATAM <span>Equipaje</span></p>
+      <p class="access-scope">Piloto académico SCL–LIM · datos simulados</p>
+    </header>
+
+    <main class="access-main" id="acceso">
+      <div>
+        <h1>Entrá con tu correo</h1>
+        <p class="access-sub">Te enviamos un enlace de un solo uso. No hay contraseña que recordar.</p>
+      </div>
+
+      <form class="access-form" onsubmit="return false">
+        <div class="field">
+          <label class="field-label" for="correo">Correo electrónico</label>
+          <input class="field-input" id="correo" name="email" type="email" autocomplete="email" inputmode="email" spellcheck="false" required placeholder="nombre@dominio.test" aria-describedby="correo-ayuda">
+          <p class="field-hint" id="correo-ayuda">Usá el correo con el que te dieron acceso al piloto. El formato es <span class="mono">nombre@dominio.test</span>.</p>
+        </div>
+        <button type="submit" class="action-primary">Enviarme el enlace</button>
+      </form>
+
+      <p class="access-note">El enlace vence y sirve una sola vez. Si no llega, podés pedir otro sin escribir nada más.</p>
+      <p class="access-support"><a class="link-quiet" href="#">Avisar a soporte del piloto</a></p>
+    </main>
+
+    <footer class="access-foot">
+      <p>Los permisos los asigna el servidor; esta pantalla no decide a qué entrás.</p>
+    </footer>
+  </div>
+  <figcaption class="stage-label">
+    <span class="eyebrow">LATAM Equipaje · Acceso · mobile-first</span>
+    <span class="size">390 × 844</span>
+  </figcaption>
+  </figure>
+</div>
+
+<section class="states" aria-labelledby="estados">
+  <header>
+    <p class="stage-label" style="padding: 0 0 var(--space-1)"><span class="eyebrow">Siete estados, ninguno improvisado</span></p>
+    <h2 id="estados">Estados del acceso</h2>
+    <p>Cada estado se muestra con el mismo ancho de 390 px. Ninguno deja la pantalla en blanco: siempre dice qué pasó y cuál es el siguiente paso.</p>
+  </header>
+
+  <article class="variant">
+    <div class="variant-head">
+      <h3>validando el correo</h3>
+      <p>Formato antes de pedir el enlace; el error se anuncia y queda atado al campo</p>
+    </div>
+    <div class="variant-body">
+      <div class="field">
+        <label class="field-label" for="correo-validando">Correo electrónico</label>
+        <input class="field-input" id="correo-validando" name="email" type="email" value="ana.piloto@" autocomplete="email" inputmode="email" spellcheck="false" aria-invalid="true" aria-describedby="correo-validando-ayuda correo-validando-error">
+        <p class="field-hint" id="correo-validando-ayuda">Revisamos el formato antes de pedir el enlace.</p>
+        <p class="field-error" id="correo-validando-error" role="alert">Falta el dominio: escribí el correo completo, por ejemplo <span class="mono">ana.piloto@dominio.test</span>.</p>
+      </div>
+      <button type="button" class="action-primary" disabled>Verificando el correo…</button>
+      <p class="micro" role="status">Todavía no se envió nada: primero revisamos el formato.</p>
+    </div>
+  </article>
+
+  <article class="variant">
+    <div class="variant-head">
+      <h3>enviando</h3>
+      <p>El botón se deshabilita y anuncia el trabajo en curso</p>
+    </div>
+    <div class="variant-body">
+      <div class="field">
+        <label class="field-label" for="correo-enviando">Correo electrónico</label>
+        <input class="field-input" id="correo-enviando" name="email" type="email" value="pasajero@ejemplo.test" autocomplete="email" inputmode="email" readonly>
+        <p class="field-hint">Correo de ejemplo: en el piloto es el único dato personal que se escribe.</p>
+      </div>
+      <button type="button" class="action-primary" disabled aria-busy="true">Enviando el enlace…</button>
+      <p class="micro" role="status">Estamos pidiendo el enlace al proveedor de acceso. Suele tardar unos segundos.</p>
+    </div>
+  </article>
+
+  <article class="variant">
+    <div class="variant-head">
+      <h3>enviado</h3>
+      <p>Qué hacer si no llega y cuándo vence</p>
+    </div>
+    <div class="variant-body">
+      <h3 class="state-title">Revisá tu correo</h3>
+      <p class="state-lead">Te enviamos un enlace de un solo uso a <span class="mono">pasajero@ejemplo.test</span>.</p>
+      <p class="micro">El enlace vence a los <span class="vigencia" title="Marcador: la app lo llena con la caducidad que informa el proyecto de Auth">{{vigencia_enlace}}</span> desde que lo pedís. Si no llega en 2 minutos, mirá la carpeta de spam o pedí otro; el anterior deja de servir.</p>
+      <button type="button" class="action-primary">Pedir otro enlace</button>
+      <a class="link-quiet" href="#acceso">Usé otro correo</a>
+    </div>
+  </article>
+
+  <article class="variant">
+    <div class="variant-head">
+      <h3>enlace vencido o inválido</h3>
+      <p>Se explica el motivo y se ofrece uno nuevo</p>
+    </div>
+    <div class="variant-body">
+      <div class="state-alert" role="alert">
+        <strong>Este enlace ya no sirve</strong>
+        <p>Los enlaces vencen y se usan una sola vez. Pedí uno nuevo con tu correo y abrí el último que llegue.</p>
+      </div>
+      <button type="button" class="action-primary">Pedir un enlace nuevo</button>
+      <button type="button" class="btn-quiet">Volver a escribir el correo</button>
+    </div>
+  </article>
+
+  <article class="variant">
+    <div class="variant-head">
+      <h3>error del proveedor o de red</h3>
+      <p>Reintento seguro y camino a soporte</p>
+    </div>
+    <div class="variant-body">
+      <div class="error-block" role="alert">
+        <strong>No pudimos pedir el enlace</strong>
+        <p>Falló el proveedor de acceso o se cortó la conexión. No se creó ninguna sesión y no se guardó nada.</p>
+        <p class="trace">Código <span class="mono">DEPENDENCIA_NO_DISPONIBLE</span> · sin traza del API: el error ocurre antes de tener sesión.</p>
+      </div>
+      <button type="button" class="action-primary">Reintentar</button>
+      <p class="micro">Si sigue fallando, <a class="link-quiet" href="#">avisá a soporte del piloto</a>. Reintentar es seguro.</p>
+    </div>
+  </article>
+
+  <article class="variant">
+    <div class="variant-head">
+      <h3>ya autenticado</h3>
+      <p>Redirección con salida manual si no ocurre</p>
+    </div>
+    <div class="variant-body">
+      <h3 class="state-title">Ya tenés una sesión abierta</h3>
+      <p class="state-lead">Te estamos llevando a tu panel…</p>
+      <div class="progress" role="progressbar" aria-label="Redirigiendo al panel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="55"><span></span></div>
+      <p class="micro">Si no pasa en 5 s, <a class="link-quiet" href="#acceso">entrá ahora al panel</a>.</p>
+    </div>
+  </article>
+
+  <article class="variant">
+    <div class="variant-head">
+      <h3>sin permisos asignados</h3>
+      <p>Sesión válida, rol vacío: se explica qué falta y a quién pedirlo</p>
+    </div>
+    <div class="variant-body">
+      <div class="state-alert" role="alert">
+        <strong>Tu cuenta todavía no tiene permisos</strong>
+        <p>La sesión es válida, pero no hay un rol asignado a tu cuenta. Pedile a quien administra el piloto que te asigne uno.</p>
+      </div>
+      <ul class="role-hints">
+        <li><b>Pasajero</b> ve sus propios equipajes.</li>
+        <li><b>Operador</b> ve las alertas de su aeropuerto.</li>
+        <li><b>Presentador</b> lee sin datos personales.</li>
+      </ul>
+      <button type="button" class="btn-quiet">Cerrar sesión</button>
+      <p class="micro">No mostramos identificadores de sesión ni tokens: no hacen falta para resolver esto.</p>
+    </div>
+  </article>
+</section>
+
+<section class="roles" aria-labelledby="roles">
+  <header>
+    <p class="stage-label" style="padding: 0"><span class="eyebrow">Después del enlace</span></p>
+    <h2 id="roles">Cada rol entra a una pantalla distinta</h2>
+    <p>El rol lo asigna el servidor al emitir la sesión: no se elige desde esta pantalla y no viaja en la URL.</p>
+  </header>
+
+  <article class="role-card">
+    <span class="role-name">Pasajero</span>
+    <h3>Su equipaje</h3>
+    <p>Última lectura confirmada, estado del equipaje y, si hay una incidencia, qué hacer. También puede preguntarle al copiloto.</p>
+    <p class="role-limit">Solo los equipajes de su cuenta.</p>
+  </article>
+
+  <article class="role-card">
+    <span class="role-name">Operador</span>
+    <h3>Alertas de su aeropuerto</h3>
+    <p>La bandeja de su aeropuerto, la ruta de verificación de cada alerta y la confirmación con su rol.</p>
+    <p class="role-limit">Un aeropuerto por cuenta; el resto responde sin permiso.</p>
+  </article>
+
+  <article class="role-card">
+    <span class="role-name">Presentador</span>
+    <h3>Lectura sin datos personales</h3>
+    <p>Alertas y estado del equipaje para mostrar en una demo o una clase.</p>
+    <p class="role-limit">Sin incidencia detallada y sin poder cambiar nada.</p>
+  </article>
+</section>
+
+<footer class="board-foot">
+  <p>Acceso de §8: el enlace lo emite Supabase Auth y la app no pide ni guarda contraseñas. La pantalla nunca muestra el identificador de la sesión, el token ni los metadatos editables por el usuario; los permisos se resuelven en el servidor.</p>
+  <p>El rol y el aeropuerto los asigna el servidor al verificar la sesión: no se eligen acá y no viajan en la URL. Toda la pantalla usa tokens de <span class="mono">design/system.md</span>, incluido el título móvil, derivado de <span class="mono">--text-hero</span>.</p>
+  <p>La caducidad del enlace la fija el proyecto de Supabase Auth, no esta pantalla: por eso la copia dice que el enlace vence sin nombrar una duración, y el único dato de tiempo aparece como marcador punteado (<span class="mono">{{vigencia_enlace}}</span>), que la app reemplaza con el valor de la configuración. Si esa configuración cambia, cambia el valor, nunca el texto.</p>
+  <p>Esta pantalla no consulta equipajes, así que no declara <span class="mono">corte_utc</span> propio: la frescura aparece apenas se entra al panel, en su pie.</p>
+  <p>Tokens: solo colores declarados en <span class="mono">design/system.md</span>. Sin fuentes, imágenes ni scripts externos. El correo de las variantes (<span class="mono">…@ejemplo.test</span>) es un marcador, no un dato real.</p>
+</footer>
+</body>
+</html>

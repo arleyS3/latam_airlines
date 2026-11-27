@@ -48,6 +48,7 @@ from app.routers import (
     copiloto,
     equipajes,
     modelo,
+    panel,
     rampa,
     salud,
     simulacion,
@@ -71,6 +72,7 @@ RECURSOS: dict[str, str] = {
     f"{PREFIJO}{copiloto.RUTA}": copiloto.RECURSO,
     f"{PREFIJO}{simulacion.RUTA}": simulacion.RECURSO,
     f"{PREFIJO}{modelo.RUTA}": modelo.RECURSO,
+    f"{PREFIJO}{panel.RUTA}": panel.RECURSO,
     f"{PREFIJO}{vuelos.RUTA}": vuelos.RECURSO,
 }
 
@@ -109,6 +111,7 @@ def crear_app() -> FastAPI:
     app.include_router(copiloto.router, prefix=PREFIJO)
     app.include_router(simulacion.router, prefix=PREFIJO)
     app.include_router(modelo.router, prefix=PREFIJO)
+    app.include_router(panel.router, prefix=PREFIJO)
     app.include_router(vuelos.router, prefix=PREFIJO)
     # §8: el límite por principal se instala una vez por app, antes de servir.
     instalar_limites(app)

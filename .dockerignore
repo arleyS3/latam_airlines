@@ -1,0 +1,91 @@
+# `.dockerignore` · contexto de build de la imagen del servicio (T27)
+#
+# El build se lanza desde la raíz del repositorio (`docker build -f
+# api/Dockerfile .`), así que este archivo decide qué puede entrar al contexto.
+# La imagen solo necesita tres cosas: `api/pyproject.toml`, el paquete
+# `api/app/` y `datasets/agentes/base_conocimiento.json`. Todo lo demás se
+# excluye para que el contexto sea pequeño, el build rápido y la imagen no
+# arrastre secretos, cuadernos, pruebas ni datos pesados.
+#
+# La prueba de que la lista es correcta no es la lista: es que el servicio
+# arranque y `POST /api/v1/copiloto/consultas` pueda cargar su base documental.
+# El `.json` se conserva en la ruta exacta que resuelve
+# `api/app/routers/copiloto.py` (`RUTA_BASE_CONOCIMIENTO`) y se verifica en la
+# imagen construida (`/app/datasets/agentes/base_conocimiento.json`). Ver
+# `api/datos/DESPLIEGUE.md` §3.
+
+# Control de versiones, metadatos y seguimiento del proyecto: no son runtime.
+.git
+.gitignore
+.atl
+.pi
+odd
+AGENT.md
+env.example
+README.md
+
+# Frontend: se construye en Vercel, no en la imagen del API.
+web
+node_modules
+**/node_modules
+
+# Cuadernos: ni insumo ni dependencia del servicio (`AGENT.md` §1.3); además
+# uno de ellos contiene credenciales y nunca debe viajar en una imagen.
+notebooks
+**/*.ipynb
+
+# Pruebas, arnés de evaluación, lotes offline y migraciones: se ejecutan fuera
+# del proceso web (DESPLIEGUE §2), nunca desde la imagen.
+api/pruebas
+api/evaluacion
+api/ml
+api/scripts
+api/datos
+api/migraciones
+**/test_*.py
+**/*_test.py
+
+# Entornos virtuales y cachés de herramientas: se reconstruyen dentro del
+# build; copiarlos haría la imagen dependiente de la máquina que la construye.
+.venv
+venv
+**/.venv
+**/venv
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/*.pyd
+**/*.egg-info
+.pytest_cache
+.ruff_cache
+.mypy_cache
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+
+# Secretos y credenciales: no se versionan y tampoco entran al contexto
+# (`AGENT.md` §1.3, §13). Los valores reales viven en Railway y Vercel.
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.keystore
+secrets
+*.sql.gz
+*.dump
+
+# Datos pesados: los CSV semilla, los derivados y el diccionario `.xlsm` se
+# importan desde fuera de la imagen (importador idempotente) y el servicio no
+# los lee. Se excluye el contenido de `datasets/` y se re-incluye **solo** la
+# base documental del Copiloto, que sí se lee en tiempo de ejecución.
+datasets/*
+!datasets/agentes
+datasets/agentes/*
+!datasets/agentes/base_conocimiento.json
+
+# Sistema y editores
+.DS_Store
+.idea
+.vscode
+*.log

@@ -132,14 +132,24 @@ def fuentes_del_cuaderno() -> list[str]:
 
 
 def ejecutar_publicador(
-    *argumentos: str, cwd: Path, entorno: dict[str, str] | None = None
+    *argumentos: str,
+    cwd: Path,
+    entorno: dict[str, str] | None = None,
+    quitar: tuple[str, ...] = (),
 ) -> subprocess.CompletedProcess[str]:
     """Lanza ``api/ml/publicar.py`` como proceso aparte, con el entorno indicado.
 
     Sin ``entorno`` el proceso hereda el del intérprete de pruebas: así se puede
     comprobar qué ocurre cuando la variable del DSN no existe y cuándo el DSN se
-    pasa solo por entorno (nunca por ``argv``).
+    pasa solo por entorno (nunca por ``argv``). ``quitar`` retira del entorno
+    heredado las variables indicadas antes de aplicar ``entorno``: la guarda del
+    publicador lee las variables de libpq (``PGHOST``, ``PGPORT``,
+    ``PGDATABASE``, ``PGUSER``, ``PGSERVICE``, ``PGSERVICEFILE``), así que una
+    prueba debe poder fijarlas o retirarlas sin depender del shell del operador.
     """
+    heredado = {
+        clave: valor for clave, valor in os.environ.items() if clave not in quitar
+    }
     return subprocess.run(
         [sys.executable, str(RUTA_PUBLICAR), *argumentos],
         cwd=str(cwd),
@@ -147,7 +157,11 @@ def ejecutar_publicador(
         text=True,
         timeout=600,
         check=False,
-        env=None if entorno is None else {**os.environ, **entorno},
+        env=(
+            None
+            if entorno is None and not quitar
+            else {**heredado, **(entorno or {})}
+        ),
     )
 
 
@@ -166,7 +180,13 @@ def ejecutar_publicador(
 #   ``--rm`` y se detiene al terminar el módulo: toda la base es scratch y la
 #   prueba nunca escribe en el árbol de trabajo.
 # - Se aplican **solo** ``001``, ``002``, ``003``, ``005`` y ``007``: ``004``,
-#   ``006``, ``008`` y ``009`` son otras unidades y no son prerrequisito.
+#   ``006``, ``008`` y ``009`` son otras unidades y no son prerrequisito. La
+#   auditoría de métricas (``012``) la agrega el módulo que la prueba; este
+#   soporte no la aplica por omisión.
+# - Un mismo contenedor puede alojar **varias bases** (``crear_base``): así el
+#   estado vacío de una lectura se prueba sin que la publicación de otra prueba
+#   lo contamine. ``psql``, ``aplicar``, ``consulta``, ``escalar``, ``filas`` y
+#   ``dsn`` aceptan ``base`` y, sin él, siguen apuntando a :data:`BASE_POSTGRES`.
 # - Si Docker o la imagen no están disponibles, la prueba se omite con motivo
 #   explícito.
 
@@ -184,6 +204,10 @@ MIGRACIONES_PUBLICAR = (
 #: Rol de escritura del lote offline: login de prueba, miembro de ``service_role``
 #: (que ``005``/``007`` autorizan) y con ``bypassrls`` como en Supabase (§8).
 USUARIO_LOTE = "lote_offline"
+
+#: Rol de acceso del camino de petición: login de prueba sin privilegios que solo
+#: disfruta de ``api_app`` (§8). Es el que usa la prueba del lector HTTP.
+USUARIO_API = "api_login"
 
 #: Claims del operador que ejerce el lector acotado ``riesgo_publicado_alerta``.
 OPERADOR = "operador"
@@ -300,7 +324,12 @@ class PostgresLocal:
             self._activo = False
 
     # -- consultas como propietario (migraciones y fixtures) --------------
-    def psql(self, sql: str | None = None, archivo: str | None = None) -> Resultado:
+    def psql(
+        self,
+        sql: str | None = None,
+        archivo: str | None = None,
+        base: str = BASE_POSTGRES,
+    ) -> Resultado:
         argumentos = [
             "exec",
             "-i",
@@ -317,7 +346,7 @@ class PostgresLocal:
             "-U",
             USUARIO_POSTGRES,
             "-d",
-            BASE_POSTGRES,
+            base,
             "-v",
             "ON_ERROR_STOP=1",
         ]
@@ -325,12 +354,39 @@ class PostgresLocal:
         proceso = _docker(*argumentos, entrada=None if archivo else (sql or ""))
         return Resultado(proceso.returncode, proceso.stdout, proceso.stderr)
 
-    def aplicar(self, nombre: str) -> Resultado:
+    def aplicar(self, nombre: str, base: str = BASE_POSTGRES) -> Resultado:
         if not (DIR_MIGRACIONES / nombre).is_file():
             return Resultado(1, "", f"falta la migración {DIR_MIGRACIONES / nombre}")
-        return self.psql(archivo=f"/migraciones/{nombre}")
+        return self.psql(archivo=f"/migraciones/{nombre}", base=base)
 
-    def simular_privilegios_supabase(self) -> Resultado:
+    def crear_base(self, nombre: str) -> Resultado:
+        """Base adicional dentro del mismo contenedor desechable."""
+        return self.psql(f"create database {nombre};")
+
+    def crear_rol_api(self) -> Resultado:
+        """Login de acceso sin privilegios que solo disfruta de ``api_app`` (§8).
+
+        Es el rol del camino de petición: no es superusuario, no tiene
+        ``bypassrls`` y no pertenece a ``service_role``, así que la guarda de
+        ``app.db.rampa`` lo acepta y la del escritor offline no.
+        """
+        return self.psql(
+            f"""
+            do $$
+            begin
+                if not exists (
+                    select 1 from pg_roles where rolname = '{USUARIO_API}'
+                ) then
+                    create role {USUARIO_API} login in role api_app;
+                    alter role {USUARIO_API}
+                        nosuperuser nobypassrls nocreatedb nocreaterole;
+                end if;
+            end
+            $$;
+            """
+        )
+
+    def simular_privilegios_supabase(self, base: str = BASE_POSTGRES) -> Resultado:
         """Roles y privilegios por defecto del proyecto Supabase, en local.
 
         ``001`` ya crea ``api_app``; aquí se reproducen ``anon``,
@@ -341,7 +397,8 @@ class PostgresLocal:
         escritor offline confiable de §8. Ningún servicio real participa.
         """
         return self.psql(
-            f"""
+            base=base,
+            sql=f"""
             do $$
             begin
                 if not exists (select 1 from pg_roles where rolname = 'anon') then
@@ -374,24 +431,28 @@ class PostgresLocal:
             """
         )
 
-    def consulta(self, sql: str) -> str:
-        resultado = self.psql(sql)
+    def consulta(self, sql: str, base: str = BASE_POSTGRES) -> str:
+        resultado = self.psql(sql, base=base)
         if resultado.codigo != 0:
             raise ErrorPostgres(f"la consulta falló: {resultado.error.strip()}")
         return resultado.salida
 
-    def escalar(self, sql: str) -> str:
-        return self.consulta(sql).strip()
+    def escalar(self, sql: str, base: str = BASE_POSTGRES) -> str:
+        return self.consulta(sql, base=base).strip()
 
-    def filas(self, sql: str) -> list[str]:
-        return [linea for linea in self.consulta(sql).splitlines() if linea != ""]
+    def filas(self, sql: str, base: str = BASE_POSTGRES) -> list[str]:
+        return [
+            linea
+            for linea in self.consulta(sql, base=base).splitlines()
+            if linea != ""
+        ]
 
-    def dsn(self, usuario: str = USUARIO_LOTE) -> str:
+    def dsn(self, usuario: str = USUARIO_LOTE, base: str = BASE_POSTGRES) -> str:
         """Cadena de conexión de ``usuario`` (por defecto, el lote offline)."""
         if self.puerto is None:
             raise ErrorPostgres("el postgres local no está iniciado")
         return (
-            f"host=127.0.0.1 port={self.puerto} dbname={BASE_POSTGRES} "
+            f"host=127.0.0.1 port={self.puerto} dbname={base} "
             f"user={usuario} connect_timeout=10"
         )
 

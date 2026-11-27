@@ -63,7 +63,7 @@ Reglas de esta página:
 |---|---|---|
 | `DSN_CONFIABLE` | **rol confiable**: el dueño de las migraciones (el rol con el que el panel aplica DDL) o un miembro de `service_role` | solo en la terminal del operador |
 | `DATABASE_URL` | **login no privilegiado** miembro de `api_app` | panel de Railway (servicio web) |
-| `DATABASE_URL` (en la terminal del operador, solo durante el paso 3.1) | el mismo `DSN_CONFIABLE` | se exporta y se cierra la terminal al terminar |
+| `DATABASE_URL` (en la terminal del operador, pasos 3.1 y 3.3) | el mismo `DSN_CONFIABLE` en 3.1; en 3.3, el **login no privilegiado del servicio**, para que la guarda del publicador pueda comparar destinos | se exporta y se cierra la terminal al terminar |
 | `PUNTAJE_RIESGO_DSN` | rol confiable | terminal, solo para el paso 3.2 |
 | `PERFIL_VUELO_DSN` | rol confiable | terminal, solo para el paso 3.3 |
 | `API` | URL pública del servicio (`https://…`) | terminal |
@@ -274,7 +274,7 @@ Orden de aplicación (17 archivos, cada uno **una sola vez**):
 | 14 | `014_operador_asignacion.sql` | Registro de operadores (`public.operador`), las columnas del reparto `alerta.asignada_a`/`asignada_en`, la escritura `registrar_operador(uuid, text, boolean)`, el despacho `asignar_alertas(integer)` y su activación `activar_cron_asignacion()`. **No agenda nada al aplicarse.** | 001–003, 004 (`sesion_confiable()`) y **008** (`cron_identidad_confiable`), con `pg_cron` habilitado |
 | 15 | `015_detector_alertas.sql` | Detector: reemplaza la entrada de generación de `010` (que deja de crear casos y alertas), instala `detectar_alertas()` con sus reglas, cupos 3/6 y deduplicación, y su activación `activar_cron_deteccion()`. **No agenda nada al aplicarse.** | **010**, 011 y **008**, con `pg_cron` habilitado |
 | 16 | `016_nombre_zona.sql` | Nombre de la zona de una lectura confirmada para el canal de pasajeros: `seguridad.nombre_zona(text, text)` (`security definer`, una fila y nunca el catálogo), con `EXECUTE` para `api_app` y revocada a `public`. | **002** (`seguridad.equipaje_visible` y `seguridad.corte_utc`), `public.nodo`, `public.evento_escaneo` y el rol `api_app`; se aplica después de `002` y, por posición en la cadena, después de `015`, sin usar objetos de `015` |
-| 17 | `017_documento_conocimiento.sql` | Catálogo del Copiloto en la base: `public.base_conocimiento` (metadatos y huella) y `public.documento_conocimiento` (una fila por documento, `preguntas_alternativas text[]`), RLS activa sin políticas y la única lectura `public.documentos_conocimiento()` con `EXECUTE` para `api_app`. | **001** (rol `api_app`); no usa objetos de `002`…`016`, se aplica al final por posición |
+| 17 | `017_documento_conocimiento.sql` | Catálogo del Copiloto en la base: `public.base_conocimiento` (metadatos y huella) y `public.documento_conocimiento` (una fila por documento, `preguntas_alternativas text[]`), RLS activa sin políticas, `DELETE` solo para el rol confiable (reparación opt-in) y la única lectura `public.documentos_conocimiento()` con `EXECUTE` para `api_app`. | **001** (rol `api_app`); no usa objetos de `002`…`016`, se aplica al final por posición |
 
 ### 2.1 Cómo aplicar cada archivo
 
@@ -401,8 +401,8 @@ en `false`.
 
 ## 3. Carga de datos
 
-Los cuatro cargadores son **offline**: se ejecutan desde la terminal, conectan
-con el rol confiable y no son rutas del servicio. El servicio debe estar
+Los cargadores son **offline**: se ejecutan desde la terminal, conectan con el
+rol confiable y no son rutas del servicio. El servicio debe estar
 arrancado con su **propio** `DATABASE_URL` no privilegiado (§0.2); no lo
 reutilices aquí. El catálogo del Copiloto (§3.2) es el único cuyo contenido lee
 el servicio en la petición: sin él, la ruta del Copiloto falla cerrada.
@@ -489,17 +489,33 @@ api/.venv/bin/python api/datos/cargar_documentos.py --directorio datasets
 Salida esperada (código `0`):
 
 ```text
-catalogo | agentes/base_conocimiento.json | tabla=public.documento_conocimiento | documentos=8 | filas_nuevas=8 | filas_actualizadas=0 | estado=nuevo | huella=<64 hex>
-catalogo | documentos=8 | filas_nuevas=8 | filas_actualizadas=0 | estado=completo
+catalogo | agentes/base_conocimiento.json | tabla=public.documento_conocimiento | documentos=8 | filas_nuevas=8 | filas_actualizadas=0 | filas_eliminadas=0 | estado=nuevo | huella=<64 hex>
+catalogo | documentos=8 | filas_nuevas=8 | filas_actualizadas=0 | filas_eliminadas=0 | estado=completo
 ```
 
 Repetirlo es idempotente: con el mismo contenido informa `filas_nuevas=0`,
-`filas_actualizadas=0` y `estado=repetido` y **no escribe**. Un documento
-corregido se actualiza en su lugar (`estado=actualizado`) y no se duplica; una
-recarga nunca borra filas. Un catálogo inválido (`id` duplicado, `DOC-001`…`DOC-005`
+`filas_actualizadas=0`, `filas_eliminadas=0` y `estado=repetido` y **no
+escribe**. Un documento corregido se actualiza en su lugar
+(`estado=actualizado`) y no se duplica; la carga por omisión **nunca borra**.
+Un catálogo inválido (`id` duplicado, `DOC-001`…`DOC-005`
 incompletos, campo malformado) se rechaza **antes** de conectar: código `1`,
 `error | agentes/base_conocimiento.json | <motivo>` en `stderr` y ninguna fila
 escrita.
+
+**La huella no certifica sola.** Cada corrida compara también el conjunto de
+`documento_id` de la tabla con el del archivo: si la tabla tiene documentos que
+el archivo ya no contiene, la carga por omisión **no escribe nada**, informa
+`estado=divergente`, sale con código `1` nombrando los ids que faltan y los que
+sobran, y deja `huella_sha256` sin tocar. La reparación es explícita:
+
+```bash
+api/.venv/bin/python api/datos/cargar_documentos.py --directorio datasets --reparar
+```
+
+`--reparar` converge la tabla al archivo en **una** transacción (inserta lo que
+falta, actualiza lo que cambió y elimina lo que sobra); un fallo la deja como
+estaba. Informa `estado=reparado` y `filas_eliminadas=N`. El detalle, con la
+corrida observada, está en `api/datos/DOCUMENTOS.md` §2.1.
 
 Comprobación de que cargó:
 
@@ -524,8 +540,27 @@ saneado, sin imprimir el DSN.
 
 ```bash
 export PUNTAJE_RIESGO_DSN="$DSN_CONFIABLE"
+# La guarda compara el destino con esta variable: sin ella queda inerte y el
+# paso no protege la conexión del servicio.
+export DATABASE_URL="postgresql://api_login:...@<host>:5432/<base>"
 api/ml/.venv/bin/python api/ml/publicar.py --metricas
 ```
+
+**La regla de la guarda: no se reutiliza la conexión del API.** La publicación
+necesita un **rol** propio (el confiable), no una base propia: la separación de
+privilegios de §0.2 es por rol, y `public.metricas_modelo` —lo que sirve
+`GET /api/v1/modelo/metricas`— se lee de la misma base del servicio. Por eso
+`PUNTAJE_RIESGO_DSN="$DSN_CONFIABLE"` sobre esa base es correcto y la guarda lo
+permite: host, puerto y base coinciden, el usuario no.
+
+La CLI se niega (código `3`, sin abrir conexión y sin escribir nada) en dos
+casos: cuando el destino **es la misma conexión** del servicio (mismo host
+normalizado, puerto, base y usuario), que es el accidente de
+`export PUNTAJE_RIESGO_DSN="$DATABASE_URL"`; y cuando el destino no se puede
+comparar (`service=<alias>`, host múltiple, o falta de host, base o usuario, que
+libpq resolvería con `PGHOST`/`PGDATABASE`/`PGUSER`). `localhost`, `127.0.0.1` y
+`::1` son el mismo host. Los mensajes exactos y el detalle están en
+`api/datos/DESPLIEGUE.md` §2.
 
 Salida esperada (JSON por `stdout`, código `0`, **ningún puntaje por fila**).
 Los valores marcados `<…>` los fija el lote y el almacén, no esta página: lo
@@ -578,6 +613,9 @@ Qué mirar y no interpretar de más:
   `metricas_registradas: false`.
 - Sin `--metricas` (o con `--sin-metricas`) el paso de auditoría se omite y
   `metricas` sale `null`: es la escapatoria para una base sin `012`.
+- El rechazo de la guarda sale con código `3`, `stdout` vacío y un `stderr` de
+  una línea (`error | …`) que no nombra host, puerto, base, usuario ni
+  contraseña; repetir la corrida con un destino admitido no cambia ningún conteo.
 
 ### 3.4 Carga de los perfiles retrospectivos por vuelo
 
@@ -713,6 +751,82 @@ lo ya asignado como `sin_cambios` y el registro no reescribe `creado_en`. Sin
 (un operador sin fila no recibe alertas: §4.2 y §5.8, comprobación 9), y
 `titulares.py` se detiene con `falta TITULAR_DSN`, porque es su única fuente de
 conexión.
+
+### 3.7 Verdad del simulador (importación única)
+
+`interno.verdad_simulacion` guarda una etiqueta por maleta
+(`api/migraciones/001_esquema.sql:314-321`) y **hoy no la lee nadie**: `interno`
+está revocado para todos los roles de aplicación (`002_rls.sql:469-482`),
+ninguna ruta del servicio la consulta, y el generador escribe su propia verdad en
+vivo desde `018_verdad_simulacion.sql` (`GENERADOR.md` §14). Este paso importa,
+**una sola vez y a mano**, las etiquetas que produce el cuaderno
+`notebooks/00_generar_datasets` en `notebooks/verdad_simulacion.csv` (10 000
+filas, ignorado por git en `.gitignore:26`). No hay cron, no hay agenda y no la
+hay aunque el archivo se regenere: es una importación offline de un artefacto
+estático.
+
+```bash
+export DATABASE_URL="$DSN_CONFIABLE"                     # solo en esta terminal
+
+api/.venv/bin/python api/datos/cargar_verdad.py --seco   # plan: no conecta
+api/.venv/bin/python api/datos/cargar_verdad.py          # carga real
+api/.venv/bin/python api/datos/cargar_verdad.py --verificar
+```
+
+Salida esperada con el archivo del cuaderno (código `0`):
+
+```text
+verdad | notebooks/verdad_simulacion.csv | tabla=interno.verdad_simulacion | filas=10000 | filas_nuevas=10000 | filas_omitidas=0 | estado=nuevo
+verdad | filas=10000 | filas_nuevas=10000 | filas_omitidas=0 | estado=completo
+```
+
+**Clave de idempotencia:** `equipaje_id`, que es la clave primaria de la tabla y
+la primera columna del CSV. La inserción usa
+`ON CONFLICT (equipaje_id) DO NOTHING`, así que una maleta tiene una sola verdad
+y **nada se sobrescribe**: repetir la corrida informa `filas_nuevas=0`,
+`estado=repetido` y no escribe. Si una maleta del CSV ya tenía una verdad
+**distinta** —del generador, o de otra versión del archivo— la corrida no la
+pisa: informa `filas_omitidas=N`, `estado=conflicto`, código `1` y nombra las
+maletas en `stderr`. Cuál de las dos verdades vale es una decisión humana.
+
+Cada fila se marca con `verdad->>'fuente' = 'CUADERNO'`, distinta de
+`'GENERADOR'` y `'RECONSTRUCCION'` de `018_verdad_simulacion.sql`. El `jsonb`
+lleva las cinco columnas del CSV que no son la clave, **con su mismo nombre**
+(`vuelo_id`, `resultado_simulado`, `incidencia_final` como número,
+`tipo_incidencia`, `ingreso_faja_real_utc` en UTC `YYYY-MM-DDTHH:MM:SSZ`, o
+`null` cuando la maleta no se embarcó y el CSV deja la celda vacía). No repite
+`origen`, `destino` ni `ciclo`: el CSV no los trae y el cargador no los inventa.
+`generado_en` es el instante de la **carga**, no el de la fabricación de la
+maleta.
+
+Comprobación (solo lectura, código `1` si algo diverge):
+
+```text
+verificar | filas | csv=10000 | db=10000 | esperado=10000 | otras_fuentes=0 | estado=ok
+verificar | contenido | csv=10000 | db=10000 | esperado=10000 | estado=ok
+verificar | faltantes | db=0 | esperado=0 | estado=ok
+verificar | sobrantes | db=0 | esperado=0 | estado=ok
+verificar | controles=4 | estado=ok
+```
+
+`otras_fuentes` cuenta las filas de los otros dos productores y **no** entra en
+el veredicto: la comparación es solo contra `fuente = 'CUADERNO'`. Así
+`--verificar` detecta una carga parcial, una fila retirada del archivo y un
+`jsonb` editado a mano, sin confundirse con lo que el generador escribió.
+
+Un archivo malformado —cabecera, número de campos, `equipaje_id` vacío, con
+formato distinto de `BAG-NNNNNN` o duplicado, `vuelo_id` distinto de `VUE-NNNN`,
+`resultado_simulado` fuera de `NORMAL`/`NO_EMBARCADO`/`ENTREGA_TARDIA`,
+`incidencia_final` fuera de `0`/`1` o incoherente con `tipo_incidencia`, instante
+sin zona— se rechaza **antes** de conectar: código `1`, mensaje
+`error | <archivo> | línea N: <motivo>` en `stderr` y ninguna fila escrita (la
+carga entera va en una transacción).
+
+> **No lo ejecutes contra la base viva desde este repositorio.** Igual que la
+> publicación del puntaje (§3.3), es una corrida offline que decide la persona
+> que opera el despliegue. Las pruebas de esta unidad
+> (`api/pruebas/verdad_db/`, 20 casos) usan un Postgres desechable y un fixture
+> de cinco filas, nunca el CSV real ni la base del piloto.
 
 ---
 

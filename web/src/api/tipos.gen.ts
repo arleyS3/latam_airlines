@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/panel/decisiones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Agregado de decisiones humanas de las alertas de rampa
+         * @description Devuelve el agregado de las decisiones humanas registradas sobre las alertas visibles para la identidad: cuántas se confirmaron, rechazaron o escalaron (`por_decision`, siempre con las tres claves), cuántas por regla de la alerta (`por_regla`, catálogo cerrado), la tasa de confirmación, los minutos medios y el percentil 90 hasta la decisión, y cuántas siguen pendientes. No publica datos por fila: ni identificadores de alerta, equipaje o vuelo, ni el motivo libre del operador, ni puntajes. Exige token de Supabase Auth; el operador lee su aeropuerto, el presentador los dos y el pasajero no tiene acceso. Sin decisiones registradas responde 200 con conteos en cero y tasas nulas.
+         */
+        get: operations["decisiones_del_panel_api_v1_panel_decisiones_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rampa/alertas": {
         parameters: {
             query?: never;
@@ -761,6 +781,53 @@ export interface components {
             texto: string;
         };
         /**
+         * PanelDecisiones
+         * @description ``datos`` de ``GET /api/v1/panel/decisiones`` (``T3``).
+         *
+         *     Es el agregado de las decisiones humanas de alerta visibles para la
+         *     identidad, no una vista por fila: el panel cuenta y resume, y no publica
+         *     ningún identificador ni el texto que escribió el operador.
+         */
+        PanelDecisiones: {
+            /**
+             * Aeropuerto
+             * @description Alcance aplicado: el aeropuerto del operador, o `null` cuando la identidad no está acotada a uno (presentador).
+             */
+            aeropuerto?: ("SCL" | "LIM") | null;
+            /**
+             * Desde Utc
+             * @description Filtro temporal aplicado; `null` cuando no se filtró.
+             */
+            desde_utc?: string | null;
+            /**
+             * Minutos P90
+             * @description Percentil 90 por rango más cercano; `null` sin filas.
+             */
+            minutos_p90?: number | null;
+            /**
+             * Minutos Promedio
+             * @description Tiempo medio hasta la decisión; `null` sin filas.
+             */
+            minutos_promedio?: number | null;
+            /** Pendientes */
+            pendientes: number;
+            /** Por Decision */
+            por_decision: {
+                [key: string]: number;
+            };
+            /** Por Regla */
+            por_regla: {
+                [key: string]: number;
+            };
+            /**
+             * Tasa Confirmacion
+             * @description CONFIRMADA / (CONFIRMADA + RECHAZADA); `null` sin decisiones cerradas. `ESCALADA` queda fuera del denominador.
+             */
+            tasa_confirmacion?: number | null;
+            /** Total */
+            total: number;
+        };
+        /**
          * PasoRuta
          * @description Un paso de la ruta A*: nodo y zona del grafo de rampa (§6.1).
          */
@@ -1001,6 +1068,16 @@ export interface components {
             avisos: components["schemas"]["Aviso"][];
             /** Datos */
             datos: null;
+            error: components["schemas"]["ErrorApi"] | null;
+            meta: components["schemas"]["Meta"];
+            /** Ok */
+            ok: boolean;
+        };
+        /** Sobre[PanelDecisiones] */
+        Sobre_PanelDecisiones_: {
+            /** Avisos */
+            avisos: components["schemas"]["Aviso"][];
+            datos: components["schemas"]["PanelDecisiones"] | null;
             error: components["schemas"]["ErrorApi"] | null;
             meta: components["schemas"]["Meta"];
             /** Ok */
@@ -1333,6 +1410,71 @@ export interface operations {
             };
             /** @description NO_ENCONTRADO: No existe el recurso solicitado. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sobre_NoneType_"];
+                };
+            };
+            /** @description LIMITE_EXCEDIDO: Se superó el límite de consultas. Reintenta más tarde. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sobre_NoneType_"];
+                };
+            };
+            /** @description ERROR_INTERNO: Ocurrió un error no esperado. Informa el identificador de traza. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sobre_NoneType_"];
+                };
+            };
+            /** @description DEPENDENCIA_NO_DISPONIBLE: El almacén de datos no responde. Reintenta en unos segundos. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sobre_NoneType_"];
+                };
+            };
+        };
+    };
+    decisiones_del_panel_api_v1_panel_decisiones_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sobre_PanelDecisiones_"];
+                };
+            };
+            /** @description NO_AUTENTICADO: Falta el token de acceso o no es válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sobre_NoneType_"];
+                };
+            };
+            /** @description SIN_PERMISO: Tu rol no permite esta operación sobre este recurso. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

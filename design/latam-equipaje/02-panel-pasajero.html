@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel de pasajero · Mi equipaje · LATAM Equipaje</title>
+<style>
+  :root {
+    /* contrato (AGENT.md:1083 · web/src/estilos.css:9-17) */
+    --indigo: #1B0088;
+    --coral: #ED1650;
+    --profundo: #0F004F;
+    --gris: #4D4D4D;
+    --grilla: #DCD7EF;
+    --fondo: #F5F3FB;
+    --superficie: #FFFFFF;
+    --coral-tenue: #FDE8EE;
+    --indigo-tenue: #ECE7FB;
+    /* extensión (cuadernos, celdas de interfaz) */
+    --muted-ui: #595473;
+    --edge-ui: #E1DBEE;
+    --shell: #F9F8FD;
+    --badge-bg: #EEE8FF;
+    --alert-badge-bg: #FFE7EF;
+    --alert-badge-text: #9B0735;
+    --input-border: #BCB2D5;
+    --primary-hover: #3212AC;
+    --hero-microcopy: #E1D7FF;
+    /* cromo de dispositivo: derivado de los tokens de arriba, sin color propio */
+    /* tipografía, espacio, radio, sombra */
+    --fuente: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --text-pax-base: 16px;
+    --leading-pax: 1.5;
+    --text-pax-data: 15px;
+    --leading-pax-data: 1.35;
+    --text-hero: 34px;
+    --text-mobile-title: calc(var(--text-hero) * 0.85);
+    --text-label: 13px;
+    --text-micro: 12px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --radius-shell: 10px;
+    --radius-card: 14px;
+    --radius-control: 9px;
+    --radius-pill: 100px;
+    --radius-panel: 20px;
+    --sombra: 0 1px 2px rgb(15 0 79 / 8%), 0 6px 18px rgb(15 0 79 / 6%);
+    --tap-target: 44px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html { color-scheme: light; }
+
+  body {
+    margin: 0;
+    font-family: var(--fuente);
+    font-size: var(--text-pax-base);
+    line-height: var(--leading-pax);
+    color: var(--profundo);
+    background: var(--fondo);
+  }
+
+  :focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
+
+  h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; }
+  ul, ol { padding: 0; list-style: none; }
+  code, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .micro { font-size: var(--text-micro); line-height: 1.35; color: var(--muted-ui); }
+
+  .skip {
+    position: absolute;
+    left: var(--space-3);
+    top: -64px;
+    z-index: 5;
+    background: var(--superficie);
+    border: 1px solid var(--indigo);
+    border-radius: var(--radius-control);
+    padding: var(--space-2) var(--space-3);
+    font-weight: 700;
+    color: var(--indigo);
+  }
+  .skip:focus { top: var(--space-3); }
+
+  .stage { padding: var(--space-4) var(--space-4) var(--space-6); max-width: 390px; margin: 0 auto; }
+
+  .eyebrow {
+    font-size: var(--text-micro);
+    line-height: 1.3;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted-ui);
+  }
+
+  /* ---------- marco de teléfono ---------- */
+  .phone {
+    background: var(--superficie);
+    border: 7px solid var(--profundo);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--sombra);
+    overflow: hidden;
+  }
+  .handle {
+    width: 76px;
+    height: 5px;
+    margin: var(--space-2) auto var(--space-1);
+    background: var(--muted-ui);
+    border-radius: var(--radius-pill);
+  }
+  .mobile-head {
+    background: linear-gradient(115deg, var(--indigo), var(--profundo));
+    color: var(--superficie);
+    padding: var(--space-4);
+    border-bottom: 4px solid var(--coral);
+  }
+  .mobile-head small {
+    display: block;
+    color: var(--hero-microcopy);
+    font-size: var(--text-micro);
+    line-height: 1.3;
+    font-weight: 600;
+  }
+  .mobile-head h1 {
+    font-size: var(--text-mobile-title);
+    line-height: 1.15;
+    letter-spacing: -0.04em;
+    margin-top: var(--space-2);
+  }
+  .screen {
+    padding: var(--space-4);
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .mobile-card {
+    background: var(--fondo);
+    border-radius: var(--radius-card);
+    padding: var(--space-3);
+  }
+  .mobile-card small {
+    display: block;
+    font-size: var(--text-micro);
+    line-height: 1.3;
+    color: var(--muted-ui);
+  }
+  .mobile-card b {
+    display: block;
+    font-size: var(--text-pax-data);
+    line-height: var(--leading-pax-data);
+    color: var(--indigo);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    background: var(--badge-bg);
+    color: var(--indigo);
+    border-radius: var(--radius-pill);
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--text-micro);
+    line-height: 1.3;
+    font-weight: 700;
+  }
+  .badge.is-alert { background: var(--alert-badge-bg); color: var(--alert-badge-text); }
+
+  .section { display: grid; gap: var(--space-2); }
+  .section > h2 {
+    font-size: var(--text-pax-base);
+    line-height: var(--leading-pax);
+    letter-spacing: -0.01em;
+  }
+
+  .row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+
+  .data-list { display: grid; gap: var(--space-2); }
+  .data-list div { display: grid; gap: 1px; }
+  .data-list dt { font-size: var(--text-micro); line-height: 1.3; color: var(--muted-ui); }
+  .data-list dd { font-size: var(--text-pax-data); line-height: var(--leading-pax-data); font-weight: 700; }
+
+  .scan {
+    background: var(--superficie);
+    border: 1px solid var(--edge-ui);
+    border-left: 4px solid var(--indigo);
+    border-radius: var(--radius-card);
+    padding: var(--space-3);
+    display: grid;
+    gap: var(--space-2);
+  }
+  .scan.is-incident { border-left-color: var(--coral); }
+
+  .aviso-band {
+    background: var(--indigo-tenue);
+    border-left: 4px solid var(--indigo);
+    border-radius: var(--radius-control);
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-pax-data);
+    line-height: var(--leading-pax-data);
+  }
+  .aviso-band.is-attention { border-left-color: var(--coral); }
+
+  .segment {
+    background: var(--superficie);
+    border: 1px solid var(--edge-ui);
+    border-left: 4px solid var(--indigo);
+    border-radius: var(--radius-card);
+    padding: var(--space-3);
+    display: grid;
+    gap: var(--space-1);
+  }
+  .segment.is-human { border-left-color: var(--coral); }
+  .segment h3 { font-size: var(--text-pax-data); line-height: var(--leading-pax-data); }
+  .segment p { font-size: var(--text-pax-data); line-height: var(--leading-pax-data); }
+  .segment .source {
+    font-size: var(--text-micro);
+    line-height: 1.35;
+    color: var(--muted-ui);
+    border-top: 1px solid var(--edge-ui);
+    padding-top: var(--space-1);
+    margin-top: var(--space-1);
+    overflow-wrap: anywhere;
+  }
+
+  .field { display: grid; gap: var(--space-1); }
+  .field label { font-size: var(--text-label); line-height: 1.3; font-weight: 700; }
+  textarea {
+    font: inherit;
+    font-size: var(--text-pax-data);
+    line-height: var(--leading-pax-data);
+    color: var(--profundo);
+    background: var(--superficie);
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-control);
+    padding: var(--space-3);
+    width: 100%;
+    min-height: 76px;
+    resize: vertical;
+  }
+  textarea:hover { border-color: var(--indigo); }
+
+  .btn {
+    font: inherit;
+    font-size: var(--text-pax-data);
+    line-height: var(--leading-pax-data);
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: var(--tap-target);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+  .primary { background: var(--indigo); color: var(--superficie); border: 1px solid var(--indigo); }
+  .primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+  .secondary { background: var(--superficie); color: var(--indigo); border: 1px solid var(--indigo); }
+  .secondary:hover:not(:disabled) { background: var(--indigo-tenue); }
+  .btn:disabled { background: var(--grilla); border-color: var(--grilla); color: var(--gris); cursor: not-allowed; }
+
+  .error-block {
+    background: var(--coral-tenue);
+    border: 1px solid var(--coral);
+    border-left-width: 5px;
+    border-radius: var(--radius-control);
+    padding: var(--space-3);
+    display: grid;
+    gap: var(--space-2);
+  }
+  .error-block strong { font-size: var(--text-pax-data); line-height: var(--leading-pax-data); }
+  .error-block .trace { font-size: var(--text-micro); line-height: 1.35; color: var(--gris); overflow-wrap: anywhere; }
+
+  .skeleton { display: grid; gap: var(--space-2); }
+  .skeleton-line {
+    height: 14px;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(90deg, var(--grilla), var(--fondo), var(--grilla));
+    background-size: 200% 100%;
+    animation: shine 1.4s linear infinite;
+  }
+  .skeleton-line:nth-child(2) { width: 78%; }
+  .skeleton-line:nth-child(3) { width: 56%; }
+  @keyframes shine { from { background-position: 0% 0; } to { background-position: -200% 0; } }
+
+  .empty {
+    background: var(--shell);
+    border: 1px dashed var(--grilla);
+    border-radius: var(--radius-control);
+    padding: var(--space-3);
+    font-size: var(--text-pax-data);
+    line-height: var(--leading-pax-data);
+    color: var(--profundo);
+  }
+
+  /* ---------- variantes de estado (debajo del teléfono) ---------- */
+  .states { margin-top: var(--space-5); display: grid; gap: var(--space-3); }
+  .states > header { display: grid; gap: var(--space-1); }
+  .states > header h2 { font-size: 20px; line-height: 1.2; letter-spacing: -0.02em; }
+  .states > header p { font-size: var(--text-micro); line-height: 1.4; color: var(--muted-ui); }
+
+  .variant {
+    background: var(--superficie);
+    border: 1px solid var(--edge-ui);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+  }
+  .variant-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    background: var(--shell);
+    border-bottom: 1px solid var(--edge-ui);
+  }
+  .variant-head .name { font-family: var(--mono); font-size: var(--text-micro); color: var(--indigo); font-weight: 700; }
+  .variant-head .desc { font-size: var(--text-micro); line-height: 1.3; color: var(--muted-ui); text-align: right; }
+  .variant-body { padding: var(--space-3); display: grid; gap: var(--space-2); }
+
+  .foot {
+    margin-top: var(--space-5);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--edge-ui);
+    font-size: var(--text-micro);
+    line-height: 1.5;
+    color: var(--gris);
+  }
+  .foot .mono { overflow-wrap: anywhere; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#pantalla">Saltar a la pantalla de la aplicación</a>
+
+<div class="stage">
+  <figure style="margin: 0 0 var(--space-3)">
+    <figcaption class="micro" style="display: flex; justify-content: space-between; gap: var(--space-2)">
+      <span class="eyebrow">LATAM Equipaje · Mi viaje</span>
+      <span class="mono">390 × 844</span>
+    </figcaption>
+  </figure>
+
+  <div class="phone">
+    <div class="handle" aria-hidden="true"></div>
+    <header class="mobile-head">
+      <small>LATAM Equipaje / Mi viaje</small>
+      <h1>Mi equipaje</h1>
+    </header>
+
+    <main class="screen" id="pantalla" aria-label="Estado del equipaje">
+      <div class="mobile-card">
+        <small>Etiqueta de equipaje</small>
+        <b>BAG-912341</b>
+        <span class="micro">Vuelo VUE-9152 · Santiago (SCL) → Lima (LIM)</span>
+      </div>
+
+      <div class="row">
+        <span class="eyebrow">Estado del equipaje</span>
+        <span class="badge is-alert">En investigación</span>
+      </div>
+
+      <section class="scan" aria-labelledby="ultima-lectura">
+        <h2 id="ultima-lectura" style="font-size: var(--text-pax-data); line-height: var(--leading-pax-data)">Última lectura confirmada: entrega en faja</h2>
+        <dl class="data-list">
+          <div>
+            <dt>Zona</dt>
+            <dd>Faja de entrega</dd>
+          </div>
+          <div>
+            <dt>Fecha y hora (UTC)</dt>
+            <dd class="tabular">10/09/2026 03:41 UTC</dd>
+          </div>
+          <div>
+            <dt>Lectura</dt>
+            <dd>Entrega en faja</dd>
+          </div>
+        </dl>
+      </section>
+
+      <p class="micro" style="display: flex; gap: var(--space-1); flex-wrap: wrap">
+        <span>Corte de la consulta:</span>
+        <span class="tabular" style="font-weight: 700">10/09/2026 04:12 UTC</span>
+        <span>· datos simulados del piloto</span>
+      </p>
+
+      <section class="scan is-incident" aria-labelledby="incidencia">
+        <div class="row">
+          <h2 id="incidencia" style="font-size: var(--text-pax-data); line-height: var(--leading-pax-data)">Incidencia registrada</h2>
+          <span class="badge is-alert">No entregado en plazo</span>
+        </div>
+        <dl class="data-list">
+          <div>
+            <dt>Identificador</dt>
+            <dd class="mono">INC-91204</dd>
+          </div>
+          <div>
+            <dt>Situación</dt>
+            <dd>En investigación</dd>
+          </div>
+          <div>
+            <dt>Reportada (UTC)</dt>
+            <dd class="tabular">10/09/2026 04:06 UTC</dd>
+          </div>
+        </dl>
+        <p class="micro">Una incidencia abierta no confirma la pérdida del equipaje. El personal de rampa de Lima está revisando el caso.</p>
+      </section>
+
+      <div class="aviso-band">La respuesta combina estado confirmado y procedimiento documental.</div>
+
+      <section class="section" aria-labelledby="copiloto">
+        <h2 id="copiloto">Copiloto de Equipaje</h2>
+        <p class="micro">Consulta registrada: «¿Dónde está mi maleta BAG-912341 y qué hago si no llega?»</p>
+
+        <ol style="display: grid; gap: var(--space-2)">
+          <li class="segment">
+            <span class="eyebrow">1 · Estado</span>
+            <h3>Entrega en faja registrada</h3>
+            <p>Última lectura confirmada: entrega en faja, Faja de entrega, 10/09/2026 03:41 UTC.</p>
+            <span class="source">Fuente ESCANEO · Entrega en faja · Faja de entrega</span>
+          </li>
+          <li class="segment">
+            <span class="eyebrow">2 · Procedimiento</span>
+            <h3>¿Qué significa un escaneo faltante?</h3>
+            <p>Falta una lectura confirmada en un punto en el que se esperaba un registro. Revisa cuál fue el último escaneo disponible y a qué hora ocurrió.</p>
+            <span class="source">Fuente DOCUMENTO · Base demostrativa v1.1 · escaneo</span>
+          </li>
+          <li class="segment is-human">
+            <span class="eyebrow">3 · Atención humana</span>
+            <h3>Tu caso requiere una persona</h3>
+            <p>Puedes hablar con el equipo de equipajes de Lima para revisar la incidencia <span class="mono">INC-91204</span>.</p>
+            <span class="source">requiere_humano: true · intención MIXTA · modo ESTRUCTURADO</span>
+          </li>
+        </ol>
+
+        <button type="button" class="btn primary" id="humano">Hablar con una persona</button>
+        <p class="micro">Atiende el equipo de equipajes del aeropuerto de Lima, de 06:00 a 23:00 hora local.</p>
+      </section>
+
+      <form class="section" onsubmit="return false">
+        <div class="field">
+          <label for="pregunta">Tu consulta</label>
+          <textarea id="pregunta" maxlength="450" aria-describedby="pregunta-hint" placeholder="Escribe tu pregunta sobre el equipaje">¿Cuándo puedo retirar mi maleta?</textarea>
+          <span class="micro" id="pregunta-hint">Máximo 450 caracteres. Un solo código de equipaje por consulta.</span>
+          <button type="submit" class="btn secondary">Enviar consulta</button>
+        </div>
+      </form>
+    </main>
+  </div>
+
+  <section class="states" aria-labelledby="estados">
+    <header>
+      <span class="eyebrow">Cinco estados, ninguno silencioso</span>
+      <h2 id="estados">Estados de la interfaz</h2>
+      <p>El contrato de §9 exige los mismos cinco estados en ambos paneles. Aquí se muestran como variantes de la pantalla, en el mismo ancho de 390 px.</p>
+    </header>
+
+    <article class="variant">
+      <div class="variant-head">
+        <h3 class="name">cargando</h3>
+        <span class="desc">Esqueleto con espacio estable</span>
+      </div>
+      <div class="variant-body" aria-busy="true" aria-label="Cargando el estado del equipaje">
+        <div class="mobile-card">
+          <small>Etiqueta de equipaje</small>
+          <b>BAG-912341</b>
+        </div>
+        <div class="skeleton">
+          <span class="skeleton-line"></span>
+          <span class="skeleton-line"></span>
+          <span class="skeleton-line"></span>
+        </div>
+        <p class="micro">Cargando el último escaneo confirmado al corte…</p>
+      </div>
+    </article>
+
+    <article class="variant">
+      <div class="variant-head">
+        <h3 class="name">datos</h3>
+        <span class="desc">Lectura confirmada, sin incidencia</span>
+      </div>
+      <div class="variant-body">
+        <div class="mobile-card">
+          <small>Etiqueta de equipaje</small>
+          <b>BAG-912341</b>
+        </div>
+        <div class="scan">
+          <h3 style="font-size: var(--text-pax-data); line-height: var(--leading-pax-data)">Última lectura confirmada: carga en el avión</h3>
+          <dl class="data-list">
+            <div><dt>Zona</dt><dd>Acceso rampa</dd></div>
+            <div><dt>Fecha y hora (UTC)</dt><dd class="tabular">10/09/2026 01:12 UTC</dd></div>
+          </dl>
+        </div>
+        <p class="micro">Sin incidencia registrada al corte 10/09/2026 04:12 UTC.</p>
+      </div>
+    </article>
+
+    <article class="variant">
+      <div class="variant-head">
+        <h3 class="name">datos + avisos[]</h3>
+        <span class="desc">Banda informativa, no bloqueante</span>
+      </div>
+      <div class="variant-body">
+        <div class="mobile-card">
+          <small>Etiqueta de equipaje</small>
+          <b>BAG-912341</b>
+        </div>
+        <div class="aviso-band">La respuesta combina estado confirmado y procedimiento documental.</div>
+        <div class="aviso-band is-attention">El último paso es un destino de verificación; la confirmación corresponde al personal de rampa.</div>
+        <p class="micro">El aviso de atención añade filete coral y se anuncia con su propio texto; el color nunca informa solo.</p>
+      </div>
+    </article>
+
+    <article class="variant">
+      <div class="variant-head">
+        <h3 class="name">error</h3>
+        <span class="desc">Mensaje del catálogo §4.3 y traza copiable</span>
+      </div>
+      <div class="variant-body">
+        <div class="error-block" role="alert">
+          <strong>El almacén de datos no responde. Reintenta en unos segundos.</strong>
+          <span class="trace">Código <span class="mono">DEPENDENCIA_NO_DISPONIBLE</span> · traza <span class="mono">0b7d9c22-5a41-4d33-8f60-77c9de1a2b03</span></span>
+          <button type="button" class="btn secondary">Copiar traza</button>
+        </div>
+        <p class="micro">No se guardó nada: reintentar es seguro y no duplica la consulta.</p>
+      </div>
+    </article>
+
+    <article class="variant">
+      <div class="variant-head">
+        <h3 class="name">sin datos</h3>
+        <span class="desc">Explícito; nunca afirma pérdida</span>
+      </div>
+      <div class="variant-body">
+        <div class="mobile-card">
+          <small>Etiqueta de equipaje</small>
+          <b>BAG-912341</b>
+        </div>
+        <p class="empty">Todavía no hay lecturas confirmadas de tu equipaje al corte 10/09/2026 04:12 UTC. Si acabas de facturar, la primera lectura puede tardar unos minutos.</p>
+        <p class="micro">Sin lecturas no se afirma pérdida ni se muestra un cero.</p>
+      </div>
+    </article>
+  </section>
+
+  <footer class="foot">
+    <p><span class="mono">GET /api/v1/equipajes/BAG-912341/estado</span> · corte 10/09/2026 04:12 UTC · origen postgres · version_datos semilla-2026-11-18</p>
+    <p style="margin-top: var(--space-2)">Datos simulados del piloto académico SCL–LIM. Ningún puntaje de riesgo por maleta se muestra en esta pantalla: el riesgo no es un dato del pasajero.</p>
+  </footer>
+</div>
+
+<script>
+  (() => {
+    const boton = document.getElementById('humano');
+    boton.addEventListener('click', () => {
+      boton.textContent = 'Conectando con el equipo de equipajes…';
+      boton.disabled = true;
+    });
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consola de operador · Centinela de Rampa · LATAM Equipaje</title>
+<style>
+  :root {
+    /* contrato (AGENT.md:1083 · web/src/estilos.css:9-17) */
+    --indigo: #1B0088;
+    --coral: #ED1650;
+    --profundo: #0F004F;
+    --gris: #4D4D4D;
+    --grilla: #DCD7EF;
+    --fondo: #F5F3FB;
+    --superficie: #FFFFFF;
+    --coral-tenue: #FDE8EE;
+    --indigo-tenue: #ECE7FB;
+    /* extensión (cuadernos, celdas de interfaz) */
+    --deep-ui: #140A45;
+    --muted-ui: #595473;
+    --edge-ui: #E1DBEE;
+    --shell: #F9F8FD;
+    --badge-bg: #EEE8FF;
+    --alert-badge-bg: #FFE7EF;
+    --alert-badge-text: #9B0735;
+    --input-border: #BCB2D5;
+    --primary-hover: #3212AC;
+    --hero-microcopy: #E1D7FF;
+    /* tipografía, espacio, radio, sombra */
+    --fuente: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --text-ops-base: 14px;
+    --leading-ops: 1.4;
+    --text-ops-data: 13px;
+    --leading-ops-data: 1.3;
+    --text-title: 19px;
+    --text-hero: 34px;
+    --text-label: 13px;
+    --text-micro: 12px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --radius-shell: 10px;
+    --radius-card: 14px;
+    --radius-control: 9px;
+    --radius-pill: 100px;
+    --sombra: 0 1px 2px rgb(15 0 79 / 8%), 0 6px 18px rgb(15 0 79 / 6%);
+    --row-height: 36px;
+    --tap-target: 44px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html { color-scheme: light; }
+
+  body {
+    margin: 0;
+    font-family: var(--fuente);
+    font-size: var(--text-ops-base);
+    line-height: var(--leading-ops);
+    color: var(--profundo);
+    background: var(--fondo);
+  }
+
+  :focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
+
+  h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; }
+  ul, ol { padding: 0; list-style: none; }
+  code, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted-ui); }
+  .micro { font-size: var(--text-micro); line-height: 1.3; color: var(--gris); }
+
+  .skip {
+    position: absolute;
+    left: var(--space-4);
+    top: -64px;
+    z-index: 5;
+    background: var(--superficie);
+    border: 1px solid var(--indigo);
+    border-radius: var(--radius-control);
+    padding: var(--space-2) var(--space-3);
+    font-weight: 700;
+    color: var(--indigo);
+  }
+  .skip:focus { top: var(--space-3); }
+
+  .app {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--shell);
+    border: 1px solid var(--edge-ui);
+    border-radius: var(--radius-shell);
+    overflow: hidden;
+  }
+
+  /* ---------- hero ---------- */
+  .hero {
+    background: var(--indigo);
+    color: var(--superficie);
+    padding: var(--space-3) var(--space-6);
+    border-bottom: 5px solid var(--coral);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-5);
+  }
+  .hero .eyebrow {
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--hero-microcopy);
+  }
+  .hero h1 {
+    font-size: 30px;
+    line-height: 1.15;
+    letter-spacing: -0.035em;
+    color: var(--superficie);
+    margin-top: 2px;
+  }
+  .hero p {
+    margin-top: var(--space-2);
+    color: var(--hero-microcopy);
+    font-size: var(--text-ops-data);
+    line-height: var(--leading-ops-data);
+    max-width: 96ch;
+  }
+  .hero-side { display: grid; gap: var(--space-2); justify-items: end; flex: 0 0 auto; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    background: var(--badge-bg);
+    color: var(--indigo);
+    border-radius: var(--radius-pill);
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge.is-alert { background: var(--alert-badge-bg); color: var(--alert-badge-text); }
+  .hero .badge { background: var(--superficie); color: var(--indigo); }
+  .hero .badge.is-quiet { background: transparent; color: var(--hero-microcopy); border: 1px solid var(--hero-microcopy); }
+
+  /* ---------- pestañas ---------- */
+  .tabs {
+    display: flex;
+    gap: var(--space-1);
+    flex-wrap: wrap;
+    padding: 0 var(--space-6);
+    background: var(--superficie);
+    border-bottom: 1px solid var(--edge-ui);
+  }
+  .tab {
+    font: inherit;
+    font-size: var(--text-ops-data);
+    font-weight: 700;
+    color: var(--muted-ui);
+    background: var(--superficie);
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
+    padding: var(--space-3) var(--space-4);
+    min-height: var(--row-height);
+    cursor: pointer;
+  }
+  .tab:hover { color: var(--indigo); background: var(--fondo); }
+  .tab[aria-selected="true"] {
+    color: var(--indigo);
+    background: var(--fondo);
+    border-bottom-color: var(--coral);
+  }
+
+  /* ---------- panel y rejilla ---------- */
+  main { flex: 1; }
+  .panel { padding: var(--space-4) var(--space-6) var(--space-3); }
+  .layout {
+    display: grid;
+    grid-template-columns: 336px minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+  }
+  .card {
+    background: var(--superficie);
+    border: 1px solid var(--edge-ui);
+    border-radius: var(--radius-card);
+    box-shadow: var(--sombra);
+    padding: var(--space-4);
+    min-width: 0;
+  }
+  .card h2 {
+    font-size: var(--text-title);
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+  .card h3 {
+    font-size: var(--text-ops-base);
+    line-height: var(--leading-ops);
+    letter-spacing: -0.01em;
+  }
+  .card > p.lead { color: var(--muted-ui); font-size: var(--text-ops-data); line-height: var(--leading-ops-data); margin-top: var(--space-1); }
+
+  .label {
+    display: block;
+    font-size: var(--text-label);
+    line-height: 1.3;
+    font-weight: 700;
+    margin: var(--space-3) 0 var(--space-1);
+  }
+  select, textarea, input {
+    font: inherit;
+    font-size: var(--text-ops-data);
+    color: var(--profundo);
+    background: var(--superficie);
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-control);
+    padding: 9px;
+    width: 100%;
+    min-width: 0;
+  }
+  select { min-height: var(--row-height); }
+  textarea { min-height: 72px; resize: vertical; line-height: var(--leading-ops-data); }
+  select:hover, textarea:hover, input:hover { border-color: var(--indigo); }
+  .hint { display: block; margin-top: var(--space-1); font-size: var(--text-micro); line-height: 1.3; color: var(--muted-ui); }
+
+  .pills { display: flex; gap: var(--space-2); flex-wrap: wrap; margin: var(--space-3) 0 0; }
+  .chip {
+    font: inherit;
+    font-size: var(--text-ops-data);
+    line-height: var(--leading-ops-data);
+    min-height: var(--row-height);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
+    border: 1px solid var(--edge-ui);
+    background: var(--fondo);
+    color: var(--indigo);
+    cursor: pointer;
+  }
+  .chip:hover { background: var(--superficie); border-color: var(--indigo); }
+  .chip[aria-pressed="true"] { background: var(--superficie); border: 2px solid var(--indigo); font-weight: 700; padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px); }
+
+  /* ---------- lista de alertas ---------- */
+  .alert-list { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+  .alert-item {
+    display: grid;
+    grid-template-columns: 4px minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    align-items: center;
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    color: var(--profundo);
+    background: var(--superficie);
+    border: 1px solid var(--edge-ui);
+    border-radius: var(--radius-control);
+    padding: var(--space-1) var(--space-3);
+    min-height: var(--tap-target);
+    cursor: pointer;
+  }
+  .alert-item .mark {
+    align-self: stretch;
+    width: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--indigo);
+  }
+  .alert-item[data-priority="ALTA"] .mark { background: var(--coral); }
+  .alert-item .id { font-family: var(--mono); font-size: var(--text-micro); font-variant-numeric: tabular-nums; color: var(--indigo); }
+  .alert-item .type { display: block; font-size: var(--text-ops-data); line-height: var(--leading-ops-data); margin-top: 1px; }
+  .alert-item .refs { display: block; font-size: var(--text-micro); line-height: 1.3; color: var(--muted-ui); margin-top: 1px; }
+  .alert-item:hover { border-color: var(--indigo); background: var(--shell); }
+  .alert-item[aria-current="true"] {
+    border-color: var(--indigo);
+    background: var(--fondo);
+    box-shadow: inset 4px 0 0 var(--indigo);
+  }
+  .count { margin-top: var(--space-2); font-size: var(--text-micro); color: var(--muted-ui); }
+
+  /* ---------- botones ---------- */
+  .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+  .btn {
+    font: inherit;
+    font-size: var(--text-ops-data);
+    line-height: var(--leading-ops-data);
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    border-radius: var(--radius-control);
+    padding: 9px var(--space-3);
+    min-height: var(--row-height);
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+  .primary { background: var(--indigo); color: var(--superficie); border: 1px solid var(--indigo); }
+  .primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+  .secondary { background: var(--superficie); color: var(--indigo); border: 1px solid var(--indigo); }
+  .secondary:hover:not(:disabled) { background: var(--indigo-tenue); }
+  .ghost { background: transparent; color: var(--indigo); border: 1px solid var(--edge-ui); }
+  .ghost:hover:not(:disabled) { background: var(--fondo); border-color: var(--indigo); }
+  .btn:disabled, .is-disabled { background: var(--grilla); border-color: var(--grilla); color: var(--gris); cursor: not-allowed; }
+
+  /* ---------- detalle ---------- */
+  .detail { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: var(--space-5); }
+  .detail > section { min-width: 0; }
+  .detail-right { border-left: 1px solid var(--edge-ui); padding-left: var(--space-5); }
+  .detail-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); }
+  .detail-head .id { font-family: var(--mono); font-size: var(--text-ops-data); font-variant-numeric: tabular-nums; color: var(--indigo); }
+  .detail-meta { margin-top: var(--space-2); font-size: var(--text-ops-data); line-height: var(--leading-ops-data); color: var(--muted-ui); }
+  .detail-meta .sep { padding: 0 var(--space-1); color: var(--grilla); }
+
+  .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: var(--space-3) 0 0; }
+  .metric { background: var(--fondo); border-radius: var(--radius-control); padding: var(--space-2) var(--space-3); min-width: 0; overflow-wrap: anywhere; }
+  .metric dt { font-size: var(--text-micro); line-height: 1.3; color: var(--muted-ui); }
+  .metric dd { font-size: var(--text-ops-data); line-height: var(--leading-ops-data); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .block-title { margin-top: var(--space-3); display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+  .block-title h3 { font-size: var(--text-ops-base); }
+
+  .route { display: grid; gap: var(--space-1); margin-top: var(--space-2); }
+  .route li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 6px var(--space-2);
+    background: var(--fondo);
+    border-left: 3px solid var(--coral);
+    border-radius: var(--radius-control);
+  }
+  .route .step { font-size: var(--text-micro); font-weight: 700; color: var(--indigo); font-variant-numeric: tabular-nums; min-width: 12px; }
+  .route strong { display: block; font-size: var(--text-ops-data); line-height: var(--leading-ops-data); }
+  .route small { display: block; font-family: var(--mono); font-size: var(--text-micro); color: var(--muted-ui); }
+  .route .badge { margin-left: auto; }
+
+  .notice {
+    margin-top: var(--space-3);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--edge-ui);
+    font-size: var(--text-ops-data);
+    line-height: var(--leading-ops-data);
+    color: var(--profundo);
+  }
+  .aviso-band {
+    margin-top: var(--space-3);
+    background: var(--indigo-tenue);
+    border-left: 4px solid var(--indigo);
+    border-radius: var(--radius-control);
+    padding: var(--space-2) var(--space-3);
+  }
+  .aviso-band li { font-size: var(--text-ops-data); line-height: var(--leading-ops-data); }
+  .aviso-band li[data-nivel="atencion"] { border-left: 3px solid var(--coral); padding-left: var(--space-2); }
+
+  .decision { margin-top: var(--space-4); border-top: 1px solid var(--edge-ui); padding-top: var(--space-3); }
+  .decision .label { margin-top: var(--space-2); }
+
+  .pie {
+    border-top: 1px solid var(--edge-ui);
+    background: var(--superficie);
+    padding: var(--space-2) var(--space-6);
+    font-size: var(--text-micro);
+    line-height: 1.4;
+    color: var(--gris);
+    overflow-wrap: anywhere;
+  }
+  .pie .sep { padding: 0 var(--space-1); color: var(--grilla); }
+
+  [hidden] { display: none !important; }
+
+  @media (max-width: 1080px) {
+    .layout { grid-template-columns: 1fr; }
+    .detail { grid-template-columns: 1fr; }
+    .detail-right { border-left: 0; padding-left: 0; border-top: 1px solid var(--edge-ui); padding-top: var(--space-4); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#centinela">Saltar al panel de alertas</a>
+
+<div class="app">
+  <header class="hero">
+    <div>
+      <span class="eyebrow">LATAM EQUIPAJE · CENTINELA DE RAMPA · ALCANCE LIM</span>
+      <h1>Seguimiento y verificación de equipaje</h1>
+      <p>Alertas abiertas del aeropuerto de Lima con la ruta de verificación calculada. La confirmación final corresponde al personal de rampa.</p>
+    </div>
+    <div class="hero-side">
+      <span class="badge">Datos simulados</span>
+      <span class="badge is-quiet">Operador · aeropuerto LIM</span>
+      <span class="micro" style="color: var(--hero-microcopy)">Refresco automático cada 15 s</span>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Paneles de la aplicación">
+    <button type="button" class="tab" id="tab-centinela" role="tab" aria-selected="true" aria-controls="centinela" data-tab="centinela">Centinela de Rampa</button>
+    <button type="button" class="tab" id="tab-copiloto" role="tab" aria-selected="false" aria-controls="copiloto" data-tab="copiloto">Copiloto de Equipaje</button>
+  </div>
+
+  <main>
+    <section class="panel" id="centinela" role="tabpanel" aria-labelledby="tab-centinela">
+      <div class="layout">
+        <div class="card">
+          <h2>Alertas operacionales</h2>
+          <p class="lead">Elige un caso para ver su ruta de verificación.</p>
+
+          <label class="label" for="aeropuerto">Aeropuerto</label>
+          <select id="aeropuerto" aria-describedby="aeropuerto-hint">
+            <option value="LIM" selected>LIM · Lima</option>
+            <option value="SCL" disabled>SCL · Santiago — fuera de tu alcance</option>
+          </select>
+          <span class="hint" id="aeropuerto-hint">Alcance limitado a LIM; SCL responde <code>SIN_PERMISO</code>.</span>
+
+          <span class="label" id="prioridad-label">Prioridad</span>
+          <div class="pills" role="group" aria-labelledby="prioridad-label">
+            <button type="button" class="chip" aria-pressed="false">ALTA</button>
+            <button type="button" class="chip" aria-pressed="false">MEDIA</button>
+            <button type="button" class="chip" aria-pressed="true">Todas</button>
+          </div>
+
+          <h3 class="label" id="lista-label">Alertas pendientes de revisión</h3>
+          <ul class="alert-list" aria-labelledby="lista-label">
+            <li>
+              <button type="button" class="alert-item" data-priority="ALTA" aria-current="true" data-target="detalle-90011">
+                <span class="mark" aria-hidden="true"></span>
+                <span>
+                  <span class="id">ALT-90011</span>
+                  <span class="type">Entrega no confirmada</span>
+                  <span class="refs">BAG-900123 · VUE-9152</span>
+                </span>
+                <span class="badge is-alert">ALTA</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="alert-item" data-priority="ALTA" aria-current="false" data-target="detalle-90008">
+                <span class="mark" aria-hidden="true"></span>
+                <span>
+                  <span class="id">ALT-90008</span>
+                  <span class="type">Carga sin escaneo</span>
+                  <span class="refs">BAG-900417 · VUE-9104</span>
+                </span>
+                <span class="badge is-alert">ALTA</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="alert-item" data-priority="MEDIA" aria-current="false" data-target="detalle-90005">
+                <span class="mark" aria-hidden="true"></span>
+                <span>
+                  <span class="id">ALT-90005</span>
+                  <span class="type">Entrega no confirmada</span>
+                  <span class="refs">BAG-900288 · VUE-9177</span>
+                </span>
+                <span class="badge">MEDIA</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="alert-item" data-priority="MEDIA" aria-current="false" data-target="detalle-90003">
+                <span class="mark" aria-hidden="true"></span>
+                <span>
+                  <span class="id">ALT-90003</span>
+                  <span class="type">Carga sin escaneo</span>
+                  <span class="refs">BAG-900651 · VUE-9138</span>
+                </span>
+                <span class="badge">MEDIA</span>
+              </button>
+            </li>
+          </ul>
+          <p class="count">4 alertas abiertas · orden: prioridad y fecha</p>
+
+          <div class="actions" style="margin-top: var(--space-3)">
+            <button type="button" class="primary btn" id="actualizar">Actualizar alertas</button>
+            <span class="micro" id="actualizado">Actualizado 04:00:12 UTC</span>
+          </div>
+        </div>
+
+        <div class="card" aria-live="polite">
+          <!-- Detalle ALT-90011 -->
+          <article id="detalle-90011" class="detail">
+            <section>
+              <div class="detail-head">
+                <h2>Entrega no confirmada</h2>
+                <span class="badge is-alert">Prioridad ALTA</span>
+                <span class="badge">Pendiente de revisión</span>
+              </div>
+              <p class="detail-meta">
+                <span class="mono">ALT-90011</span><span class="sep">·</span>
+                <span class="tabular">10/09/2026 04:00 UTC</span><span class="sep">·</span>
+                <span class="mono">PENDIENTE_REVISION</span>
+              </p>
+
+              <dl class="summary">
+                <div class="metric"><dt>Equipaje</dt><dd>BAG-900123</dd></div>
+                <div class="metric"><dt>Vuelo</dt><dd>VUE-9152</dd></div>
+                <div class="metric"><dt>Confirmación</dt><dd>Requerida</dd></div>
+              </dl>
+
+              <div class="block-title">
+                <h3>Recorrido de verificación</h3>
+                <span class="badge">A* · 4,286 min</span>
+              </div>
+              <ol class="route">
+                <li><span class="step">1</span><span><strong>Clasificación llegada</strong><small>LIM03</small></span><span class="badge">Confirmado</span></li>
+                <li><span class="step">2</span><span><strong>Inspección secundaria</strong><small>LIM04</small></span></li>
+                <li><span class="step">3</span><span><strong>Faja de entrega</strong><small>LIM06</small></span><span class="badge">Destino</span></li>
+              </ol>
+              <p class="micro" style="margin-top: var(--space-2)">El último paso es un destino de verificación; la confirmación corresponde al personal de rampa.</p>
+            </section>
+
+            <section class="detail-right">
+              <h3>Riesgo estimado</h3>
+              <dl class="summary" style="margin-top: var(--space-2)">
+                <div class="metric"><dt>Puntaje</dt><dd>No disponible</dd></div>
+                <div class="metric"><dt>Motivo</dt><dd style="font-weight: 400">Sin evidencia de publicación al corte</dd></div>
+              </dl>
+              <p class="notice">La predicción no estaba disponible al corte de la alerta. La revisión se ordena por prioridad y antigüedad, no por puntaje.</p>
+              <ul class="aviso-band">
+                <li data-nivel="atencion">El último paso es un destino de verificación; la confirmación corresponde al personal de rampa.</li>
+              </ul>
+
+              <div class="decision">
+                <h3>Decisión de la alerta</h3>
+                <label class="label" for="motivo-90011">Motivo (opcional, hasta 500 caracteres)</label>
+                <textarea id="motivo-90011" maxlength="500" placeholder="Ej.: Verificado con rampa por radio; la maleta se entregó en la faja 3."></textarea>
+                <div class="actions" style="margin-top: var(--space-3)">
+                  <button type="button" class="primary btn">Confirmar entrega</button>
+                  <button type="button" class="secondary btn">Rechazar</button>
+                  <button type="button" class="ghost btn">Escalar</button>
+                </div>
+                <span class="hint">La decisión se registra una sola vez con tu rol y aeropuerto. Una segunda decisión responde <code>CONFLICTO_IDEMPOTENCIA</code>.</span>
+              </div>
+            </section>
+          </article>
+
+          <!-- Detalle ALT-90008 -->
+          <article id="detalle-90008" class="detail" hidden>
+            <section>
+              <div class="detail-head">
+                <h2>Carga sin escaneo</h2>
+                <span class="badge is-alert">Prioridad ALTA</span>
+                <span class="badge">Pendiente de revisión</span>
+              </div>
+              <p class="detail-meta">
+                <span class="mono">ALT-90008</span><span class="sep">·</span>
+                <span class="tabular">10/09/2026 03:22 UTC</span><span class="sep">·</span>
+                <span class="mono">PENDIENTE_REVISION</span>
+              </p>
+
+              <dl class="summary">
+                <div class="metric"><dt>Equipaje</dt><dd>BAG-900417</dd></div>
+                <div class="metric"><dt>Vuelo</dt><dd>VUE-9104</dd></div>
+                <div class="metric"><dt>Confirmación</dt><dd>Requerida</dd></div>
+              </dl>
+
+              <div class="block-title">
+                <h3>Recorrido de verificación</h3>
+                <span class="badge">A* · 6,453 min</span>
+              </div>
+              <ol class="route">
+                <li><span class="step">1</span><span><strong>Acceso rampa</strong><small>LIM02</small></span><span class="badge">Confirmado</span></li>
+                <li><span class="step">2</span><span><strong>Clasificación llegada</strong><small>LIM03</small></span></li>
+                <li><span class="step">3</span><span><strong>Inspección secundaria</strong><small>LIM04</small></span></li>
+                <li><span class="step">4</span><span><strong>Faja de entrega</strong><small>LIM06</small></span><span class="badge">Destino</span></li>
+              </ol>
+              <p class="micro" style="margin-top: var(--space-2)">Ruta de cuatro pasos: el caso más largo de la bandeja de LIM.</p>
+            </section>
+            <section class="detail-right">
+              <h3>Riesgo estimado</h3>
+              <dl class="summary" style="margin-top: var(--space-2)">
+                <div class="metric"><dt>Puntaje</dt><dd>No disponible</dd></div>
+                <div class="metric"><dt>Motivo</dt><dd style="font-weight: 400">Sin evidencia de publicación al corte</dd></div>
+              </dl>
+              <p class="notice">La predicción no estaba disponible al corte de la alerta.</p>
+              <div class="decision">
+                <h3>Decisión de la alerta</h3>
+                <label class="label" for="motivo-90008">Motivo (opcional, hasta 500 caracteres)</label>
+                <textarea id="motivo-90008" maxlength="500" placeholder="Ej.: Se solicitó relectura del equipaje en el acceso a rampa."></textarea>
+                <div class="actions" style="margin-top: var(--space-3)">
+                  <button type="button" class="primary btn">Confirmar entrega</button>
+                  <button type="button" class="secondary btn">Rechazar</button>
+                  <button type="button" class="ghost btn">Escalar</button>
+                </div>
+              </div>
+            </section>
+          </article>
+
+          <!-- Detalle ALT-90005 -->
+          <article id="detalle-90005" class="detail" hidden>
+            <section>
+              <div class="detail-head">
+                <h2>Entrega no confirmada</h2>
+                <span class="badge">Prioridad MEDIA</span>
+                <span class="badge">Pendiente de revisión</span>
+              </div>
+              <p class="detail-meta">
+                <span class="mono">ALT-90005</span><span class="sep">·</span>
+                <span class="tabular">10/09/2026 02:58 UTC</span><span class="sep">·</span>
+                <span class="mono">PENDIENTE_REVISION</span>
+              </p>
+
+              <dl class="summary">
+                <div class="metric"><dt>Equipaje</dt><dd>BAG-900288</dd></div>
+                <div class="metric"><dt>Vuelo</dt><dd>VUE-9177</dd></div>
+                <div class="metric"><dt>Confirmación</dt><dd>Requerida</dd></div>
+              </dl>
+
+              <div class="block-title">
+                <h3>Recorrido de verificación</h3>
+                <span class="badge">A* · 2,363 min</span>
+              </div>
+              <ol class="route">
+                <li><span class="step">1</span><span><strong>Almacén temporal</strong><small>LIM05</small></span><span class="badge">Confirmado</span></li>
+                <li><span class="step">2</span><span><strong>Faja de entrega</strong><small>LIM06</small></span><span class="badge">Destino</span></li>
+              </ol>
+              <p class="micro" style="margin-top: var(--space-2)">El último paso es un destino de verificación; la confirmación corresponde al personal de rampa.</p>
+            </section>
+            <section class="detail-right">
+              <h3>Riesgo estimado</h3>
+              <dl class="summary" style="margin-top: var(--space-2)">
+                <div class="metric"><dt>Margen</dt><dd class="tabular">−0,4127</dd></div>
+                <div class="metric"><dt>Umbral</dt><dd class="tabular">−0,2381</dd></div>
+                <div class="metric"><dt>Modelo</dt><dd>SVM-RBF-C0.1</dd></div>
+              </dl>
+              <p class="notice">El margen queda por debajo del umbral. <span class="micro">Corte del puntaje: 02/09/2026 10:30 UTC. Supera el umbral informa; la revisión la ordena el operador.</span></p>
+              <div class="decision">
+                <h3>Decisión de la alerta</h3>
+                <label class="label" for="motivo-90005">Motivo (opcional, hasta 500 caracteres)</label>
+                <textarea id="motivo-90005" maxlength="500" placeholder="Ej.: Se confirmó la entrega con el pasajero en el mostrador de equipajes."></textarea>
+                <div class="actions" style="margin-top: var(--space-3)">
+                  <button type="button" class="primary btn">Confirmar entrega</button>
+                  <button type="button" class="secondary btn">Rechazar</button>
+                  <button type="button" class="ghost btn">Escalar</button>
+                </div>
+              </div>
+            </section>
+          </article>
+
+          <!-- Detalle ALT-90003 -->
+          <article id="detalle-90003" class="detail" hidden>
+            <section>
+              <div class="detail-head">
+                <h2>Carga sin escaneo</h2>
+                <span class="badge">Prioridad MEDIA</span>
+                <span class="badge">Pendiente de revisión</span>
+              </div>
+              <p class="detail-meta">
+                <span class="mono">ALT-90003</span><span class="sep">·</span>
+                <span class="tabular">10/09/2026 02:31 UTC</span><span class="sep">·</span>
+                <span class="mono">PENDIENTE_REVISION</span>
+              </p>
+
+              <dl class="summary">
+                <div class="metric"><dt>Equipaje</dt><dd>BAG-900651</dd></div>
+                <div class="metric"><dt>Vuelo</dt><dd>VUE-9138</dd></div>
+                <div class="metric"><dt>Confirmación</dt><dd>Requerida</dd></div>
+              </dl>
+
+              <div class="block-title">
+                <h3>Recorrido de verificación</h3>
+                <span class="badge">A* · 4,158 min</span>
+              </div>
+              <ol class="route">
+                <li><span class="step">1</span><span><strong>Acceso rampa</strong><small>LIM02</small></span><span class="badge">Confirmado</span></li>
+                <li><span class="step">2</span><span><strong>Clasificación llegada</strong><small>LIM03</small></span></li>
+                <li><span class="step">3</span><span><strong>Inspección secundaria</strong><small>LIM04</small></span><span class="badge">Destino</span></li>
+              </ol>
+              <p class="micro" style="margin-top: var(--space-2)">El último paso es un destino de verificación; la confirmación corresponde al personal de rampa.</p>
+            </section>
+            <section class="detail-right">
+              <h3>Riesgo estimado</h3>
+              <dl class="summary" style="margin-top: var(--space-2)">
+                <div class="metric"><dt>Puntaje</dt><dd>No disponible</dd></div>
+                <div class="metric"><dt>Motivo</dt><dd style="font-weight: 400">Sin puntaje persistido para este par equipaje–vuelo</dd></div>
+              </dl>
+              <p class="notice">La predicción no estaba disponible al corte de la alerta.</p>
+              <div class="decision">
+                <h3>Decisión de la alerta</h3>
+                <label class="label" for="motivo-90003">Motivo (opcional, hasta 500 caracteres)</label>
+                <textarea id="motivo-90003" maxlength="500" placeholder="Ej.: Falta la lectura de inspección secundaria; se pidió relectura."></textarea>
+                <div class="actions" style="margin-top: var(--space-3)">
+                  <button type="button" class="primary btn">Confirmar entrega</button>
+                  <button type="button" class="secondary btn">Rechazar</button>
+                  <button type="button" class="ghost btn">Escalar</button>
+                </div>
+              </div>
+            </section>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="copiloto" role="tabpanel" aria-labelledby="tab-copiloto" hidden>
+      <div class="layout">
+        <div class="card">
+          <h2>Consulta del copiloto</h2>
+          <p class="lead">Última consulta registrada del equipaje <span class="mono">BAG-900123</span>.</p>
+          <dl class="summary" style="grid-template-columns: 1fr">
+            <div class="metric"><dt>Corte de la consulta</dt><dd class="tabular">10/09/2026 04:00 UTC</dd></div>
+          </dl>
+          <dl class="summary" style="grid-template-columns: 1fr">
+            <div class="metric"><dt>Intención</dt><dd>MIXTA</dd></div>
+          </dl>
+          <dl class="summary" style="grid-template-columns: 1fr">
+            <div class="metric"><dt>Modo del clasificador</dt><dd>ESTRUCTURADO</dd></div>
+          </dl>
+          <p class="hint">El copiloto nunca publica el código del equipaje en el segmento de estado ni un puntaje de riesgo por maleta.</p>
+        </div>
+        <div class="card">
+          <h3>Respuesta en segmentos</h3>
+          <ol class="route" style="margin-top: var(--space-3)">
+            <li style="align-items: flex-start">
+              <span><strong>Equipaje recibido</strong>
+                <span class="micro" style="display: block; margin-top: 2px">Última lectura confirmada: entrega en faja, Faja de entrega, 10/09/2026 03:41 UTC.</span>
+                <span class="mono" style="display: block; font-size: var(--text-micro); color: var(--muted-ui); margin-top: 2px">Fuente ESCANEO · Entrega en faja · Faja de entrega</span>
+              </span>
+            </li>
+            <li style="align-items: flex-start">
+              <span><strong>¿Qué significa un escaneo faltante?</strong>
+                <span class="micro" style="display: block; margin-top: 2px">Falta una lectura confirmada en un punto en el que se esperaba un registro. Revisa cuál fue el último escaneo disponible y a qué hora ocurrió.</span>
+                <span class="mono" style="display: block; font-size: var(--text-micro); color: var(--muted-ui); margin-top: 2px">Fuente DOCUMENTO · Base demostrativa v1.1 · escaneo</span>
+              </span>
+            </li>
+          </ol>
+          <p class="notice">Esta consulta no requiere atención humana. <span class="micro">requiere_humano: false</span></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <span class="mono">GET /api/v1/rampa/alertas?airport=LIM</span><span class="sep">·</span>
+    corte 10/09/2026 04:00 UTC<span class="sep">·</span>
+    generado 04:00:12 UTC<span class="sep">·</span>
+    origen postgres<span class="sep">·</span>
+    version_datos semilla-2026-11-18<span class="sep">·</span>
+    traza c4a0b6e2-1d58-4c3b-9a77-4e2f8b1d0c93
+  </footer>
+</div>
+
+<script>
+  (() => {
+    const tabs = Array.from(document.querySelectorAll('.tab'));
+    const panels = { centinela: document.getElementById('centinela'), copiloto: document.getElementById('copiloto') };
+
+    const selectTab = (name) => {
+      tabs.forEach((tab) => {
+        const active = tab.dataset.tab === name;
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+      });
+      Object.entries(panels).forEach(([key, panel]) => { panel.hidden = key !== name; });
+    };
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => selectTab(tab.dataset.tab));
+      tab.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+        event.preventDefault();
+        const next = tab.dataset.tab === 'centinela' ? 'copiloto' : 'centinela';
+        selectTab(next);
+        document.querySelector('[data-tab="' + next + '"]').focus();
+      });
+    });
+
+    const items = Array.from(document.querySelectorAll('.alert-item'));
+    const detalle = (id) => document.getElementById(id);
+
+    items.forEach((item) => {
+      item.addEventListener('click', () => {
+        items.forEach((other) => {
+          const active = other === item;
+          other.setAttribute('aria-current', String(active));
+        });
+        document.querySelectorAll('.detail').forEach((article) => {
+          article.hidden = article.id !== item.dataset.target;
+        });
+        const target = detalle(item.dataset.target);
+        if (target) target.querySelector('h2').setAttribute('tabindex', '-1');
+        if (target) target.querySelector('h2').focus();
+      });
+    });
+
+    /* Filtro por prioridad: el estado del filtro vive en aria-pressed y se refleja en el conteo. */
+    const chips = Array.from(document.querySelectorAll('.chip'));
+    const count = document.querySelector('.count');
+    const filter = (value) => {
+      let visibles = 0;
+      items.forEach((item) => {
+        const visible = value === 'Todas' || item.dataset.priority === value;
+        item.parentElement.hidden = !visible;
+        if (visible) visibles += 1;
+      });
+      count.textContent = visibles === 0
+        ? 'Ninguna alerta coincide con el filtro «' + value + '».'
+        : visibles + (visibles === 1 ? ' alerta abierta' : ' alertas abiertas') + ' · filtro: ' + value + ' · orden: prioridad y fecha descendente';
+      const activo = items.find((item) => item.getAttribute('aria-current') === 'true');
+      if (!activo || activo.parentElement.hidden) {
+        const primero = items.find((item) => !item.parentElement.hidden);
+        if (primero) primero.click();
+      }
+    };
+
+    chips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        chips.forEach((other) => other.setAttribute('aria-pressed', String(other === chip)));
+        filter(chip.textContent.trim());
+      });
+    });
+
+    const status = document.getElementById('actualizado');
+    document.getElementById('actualizar').addEventListener('click', (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      button.textContent = 'Actualizando…';
+      status.textContent = 'Consultando alertas de LIM…';
+      window.setTimeout(() => {
+        button.disabled = false;
+        button.textContent = 'Actualizar alertas';
+        status.textContent = 'Actualizado 04:00:12 UTC';
+      }, 900);
+    });
+  })();
+</script>
+</body>
+</html>

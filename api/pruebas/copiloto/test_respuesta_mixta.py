@@ -94,7 +94,7 @@ from app.servicios.copiloto_estado import (  # noqa: E402
     segmento_estado,
     validar_peticion_publica,
 )
-from app.servicios.documentos import cargar_base_conocimiento, recuperar  # noqa: E402
+from app.servicios.documentos import cargar_base_conocimiento_archivo, recuperar  # noqa: E402
 from app.servicios.estado import EstadoEquipaje, Escaneo, Incidencia  # noqa: E402
 
 AHORA = datetime(2026, 7, 1, 17, 36, tzinfo=timezone.utc)
@@ -113,7 +113,7 @@ def _fixtures() -> dict:
 
 
 def base_semilla():
-    return cargar_base_conocimiento(BASE_CONOCIMIENTO)
+    return cargar_base_conocimiento_archivo(BASE_CONOCIMIENTO)
 
 
 def zonas_reales() -> dict[str, str]:
@@ -147,7 +147,7 @@ def base_minima(raiz: Path):
         ),
         encoding="utf-8",
     )
-    return cargar_base_conocimiento(ruta)
+    return cargar_base_conocimiento_archivo(ruta)
 
 
 def _estado(crudo: dict) -> EstadoEquipaje:

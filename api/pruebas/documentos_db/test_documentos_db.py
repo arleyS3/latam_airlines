@@ -203,8 +203,8 @@ class BaseDocumentos(unittest.TestCase):
     def catalogo_en_temporal(self, mutar=None) -> Path:
         return escribir(self.directorio, catalogo(mutar))
 
-    def cargar(self) -> subprocess.CompletedProcess:
-        proceso = correr([], self.directorio, self.pg.dsn(USUARIO))
+    def cargar(self, argumentos: list[str] | None = None) -> subprocess.CompletedProcess:
+        proceso = correr(list(argumentos or []), self.directorio, self.pg.dsn(USUARIO))
         self.assertEqual(proceso.returncode, 0, proceso.stderr)
         return proceso
 
@@ -273,13 +273,15 @@ class PruebaCarga(BaseDocumentos):
         self.assertEqual(campos["documentos"], str(TOTAL_DOCUMENTOS))
         self.assertEqual(campos["filas_nuevas"], str(TOTAL_DOCUMENTOS))
         self.assertEqual(campos["filas_actualizadas"], "0")
+        self.assertEqual(campos["filas_eliminadas"], "0")
         self.assertEqual(campos["estado"], "nuevo")
         self.assertRegex(campos["huella"], r"^[0-9a-f]{64}$")
         self.assertEqual(
             lineas[1],
             f"catalogo{SEPARADOR}documentos={TOTAL_DOCUMENTOS}"
             f"{SEPARADOR}filas_nuevas={TOTAL_DOCUMENTOS}"
-            f"{SEPARADOR}filas_actualizadas=0{SEPARADOR}estado=completo",
+            f"{SEPARADOR}filas_actualizadas=0{SEPARADOR}filas_eliminadas=0"
+            f"{SEPARADOR}estado=completo",
         )
 
         self.assertEqual(self.documentos(), TOTAL_DOCUMENTOS)
@@ -299,7 +301,12 @@ class PruebaCarga(BaseDocumentos):
         campos = partes(proceso.stdout.splitlines()[0])
         self.assertEqual(campos["filas_nuevas"], "0")
         self.assertEqual(campos["filas_actualizadas"], "0")
+        self.assertEqual(campos["filas_eliminadas"], "0")
         self.assertEqual(campos["estado"], "repetido")
+        # `completo` se calcula: los conjuntos de ids coinciden.
+        self.assertEqual(
+            partes(proceso.stdout.splitlines()[1])["estado"], "completo"
+        )
         self.assertEqual(self.documentos(), TOTAL_DOCUMENTOS)
         # Sin escritura: ningún disparador de actualización se disparó.
         self.assertEqual(
@@ -322,6 +329,7 @@ class PruebaCarga(BaseDocumentos):
         campos = partes(proceso.stdout.splitlines()[0])
         self.assertEqual(campos["filas_nuevas"], "0")
         self.assertEqual(campos["filas_actualizadas"], "1")
+        self.assertEqual(campos["filas_eliminadas"], "0")
         self.assertEqual(campos["estado"], "actualizado")
         self.assertEqual(self.documentos(), TOTAL_DOCUMENTOS)
         self.assertNotEqual(self.huella(), huella_antes)
@@ -330,6 +338,175 @@ class PruebaCarga(BaseDocumentos):
                 f"select respuesta from {TABLA} where documento_id = 'DOC-002'"
             ),
             "Respuesta corregida en la prueba.",
+        )
+
+    def test_estado_mixto_con_altas_y_cambios(self) -> None:
+        self.catalogo_en_temporal()
+        self.cargar()
+
+        def cambiar_y_agregar(crudo: dict) -> None:
+            for documento in crudo["documentos"]:
+                if documento["id"] == "DOC-002":
+                    documento["respuesta"] = "Respuesta corregida en la prueba."
+            crudo["documentos"].append(
+                {
+                    "id": "DOC-009",
+                    "categoria": "seguimiento",
+                    "pregunta": "¿Cómo sigo mi reclamo por la web?",
+                    "respuesta": "Con el código del reporte en el Centro de Ayuda.",
+                }
+            )
+
+        self.catalogo_en_temporal(cambiar_y_agregar)
+        proceso = self.cargar()
+
+        campos = partes(proceso.stdout.splitlines()[0])
+        self.assertEqual(campos["documentos"], str(TOTAL_DOCUMENTOS + 1))
+        self.assertEqual(campos["filas_nuevas"], "1")
+        self.assertEqual(campos["filas_actualizadas"], "1")
+        self.assertEqual(campos["estado"], "mixto")
+        self.assertEqual(self.documentos(), TOTAL_DOCUMENTOS + 1)
+        self.assertEqual(
+            partes(proceso.stdout.splitlines()[1])["estado"], "completo"
+        )
+
+    def test_la_carga_restaura_una_fila_borrada(self) -> None:
+        """La reparación documentada ("volver a cargar") no es un no-op."""
+
+        self.catalogo_en_temporal()
+        self.cargar()
+        self.pg.consulta(f"delete from {TABLA} where documento_id = 'DOC-003';")
+        self.assertEqual(self.documentos(), TOTAL_DOCUMENTOS - 1)
+
+        proceso = self.cargar()
+
+        campos = partes(proceso.stdout.splitlines()[0])
+        self.assertEqual(campos["filas_nuevas"], "1")
+        self.assertEqual(campos["estado"], "nuevo")
+        self.assertEqual(self.documentos(), TOTAL_DOCUMENTOS)
+        self.assertEqual(
+            partes(proceso.stdout.splitlines()[1])["estado"], "completo"
+        )
+
+    def _insertar_sobrante(self, documento_id: str) -> None:
+        self.pg.consulta(
+            f"insert into {TABLA} (documento_id, base_id, categoria, pregunta, "
+            f"respuesta) values ('{documento_id}', 'COPILOTO', 'seguimiento', "
+            f"'pregunta de prueba', 'respuesta de prueba');"
+        )
+
+    def test_una_fila_sobrante_no_certifica_la_carga(self) -> None:
+        self.catalogo_en_temporal()
+        self.cargar()
+        huella_antes = self.huella()
+        self._insertar_sobrante("DOC-009")
+
+        proceso = correr([], self.directorio, self.pg.dsn(USUARIO))
+
+        self.assertEqual(proceso.returncode, 1, proceso.stdout)
+        self.assertEqual(partes(proceso.stdout.splitlines()[-1])["estado"], "divergente")
+        self.assertIn("DOC-009", proceso.stderr)
+        self.assertIn("sobran", proceso.stderr)
+        self.assertEqual(self.documentos(), TOTAL_DOCUMENTOS + 1)
+        self.assertEqual(self.huella(), huella_antes)
+
+    def test_un_documento_retirado_del_archivo_es_divergente(self) -> None:
+        def retirar(crudo: dict) -> None:
+            crudo["documentos"] = [
+                documento
+                for documento in crudo["documentos"]
+                if documento["id"] != "DOC-008"
+            ]
+
+        self.catalogo_en_temporal()
+        self.cargar()
+        huella_antes = self.huella()
+        self.catalogo_en_temporal(retirar)
+
+        proceso = correr([], self.directorio, self.pg.dsn(USUARIO))
+
+        self.assertEqual(proceso.returncode, 1, proceso.stdout)
+        self.assertEqual(partes(proceso.stdout.splitlines()[-1])["estado"], "divergente")
+        self.assertIn("DOC-008", proceso.stderr)
+        self.assertIn("sobran", proceso.stderr)
+        # La huella certifica contenido: no se actualiza con la tabla divergente.
+        self.assertEqual(self.huella(), huella_antes)
+        self.assertEqual(self.documentos(), TOTAL_DOCUMENTOS)
+        verificacion = correr(["--verificar"], self.directorio, self.pg.dsn(USUARIO))
+        self.assertEqual(verificacion.returncode, 1, verificacion.stdout)
+        self.assertIn("estado=fallo", verificacion.stdout)
+
+    def test_reparar_converge_y_elimina_lo_que_el_archivo_no_tiene(self) -> None:
+        def retirar(crudo: dict) -> None:
+            crudo["documentos"] = [
+                documento
+                for documento in crudo["documentos"]
+                if documento["id"] != "DOC-008"
+            ]
+
+        self.catalogo_en_temporal()
+        self.cargar()
+        self._insertar_sobrante("DOC-009")
+        self.catalogo_en_temporal(retirar)
+
+        proceso = self.cargar(["--reparar"])
+
+        campos = partes(proceso.stdout.splitlines()[0])
+        self.assertEqual(campos["filas_nuevas"], "0")
+        self.assertEqual(campos["filas_actualizadas"], "0")
+        self.assertEqual(campos["filas_eliminadas"], "2")
+        self.assertEqual(campos["estado"], "reparado")
+        self.assertEqual(
+            partes(proceso.stdout.splitlines()[1])["estado"], "completo"
+        )
+        self.assertEqual(self.documentos(), TOTAL_DOCUMENTOS - 1)
+        ids = self.pg.filas(f"select documento_id from {TABLA} order by documento_id")
+        self.assertNotIn("DOC-008", ids)
+        self.assertNotIn("DOC-009", ids)
+        verificacion = correr(["--verificar"], self.directorio, self.pg.dsn(USUARIO))
+        self.assertEqual(verificacion.returncode, 0, verificacion.stdout)
+
+    def test_reparar_no_deja_la_tabla_a_medias_si_falla(self) -> None:
+        def retirar(crudo: dict) -> None:
+            crudo["documentos"] = [
+                documento
+                for documento in crudo["documentos"]
+                if documento["id"] != "DOC-008"
+            ]
+
+        self.catalogo_en_temporal()
+        self.cargar()
+        huella_antes = self.huella()
+        self._insertar_sobrante("DOC-009")
+        self.pg.consulta(
+            "create or replace function public.prueba_falla_borrado() "
+            "returns trigger language plpgsql as $$ begin "
+            "raise exception 'borrado bloqueado por la prueba'; end $$;"
+            f"create trigger prueba_falla_borrado before delete on {TABLA} "
+            "for each row execute function public.prueba_falla_borrado();"
+        )
+        self.addCleanup(
+            self.pg.consulta,
+            f"drop trigger if exists prueba_falla_borrado on {TABLA};"
+            "drop function if exists public.prueba_falla_borrado();",
+        )
+        self.catalogo_en_temporal(retirar)
+
+        proceso = correr(["--reparar"], self.directorio, self.pg.dsn(USUARIO))
+
+        self.assertEqual(proceso.returncode, 1, proceso.stdout)
+        self.assertTrue(
+            proceso.stderr.startswith(f"error{SEPARADOR}{ARCHIVO}{SEPARADOR}"),
+            proceso.stderr,
+        )
+        # Nada se escribió: ni el borrado ni las altas de la misma transacción.
+        self.assertEqual(self.documentos(), TOTAL_DOCUMENTOS + 1)
+        self.assertEqual(self.huella(), huella_antes)
+        self.assertEqual(
+            self.pg.escalar(
+                f"select count(*) from {TABLA} where documento_id = 'DOC-008'"
+            ),
+            "1",
         )
 
     def test_un_id_duplicado_no_escribe_nada(self) -> None:
@@ -510,25 +687,39 @@ class PruebaLector(BaseDocumentos):
                 self.assertAlmostEqual(cita_tabla.similitud, cita_archivo.similitud, places=12)
                 self.assertEqual(cita_tabla.fuente(), cita_archivo.fuente())
 
-    def test_con_database_url_lee_la_tabla_y_no_el_archivo(self) -> None:
-        self._cargado()
-        inexistente = self.directorio / "no-existe" / "base_conocimiento.json"
-        self.assertFalse(inexistente.exists())
+    def test_sin_argumentos_prefiere_el_almacen(self) -> None:
+        """La forma sin argumentos lee la tabla cuando hay DSN, no el archivo."""
+
+        self.catalogo_en_temporal()
+        self.cargar()
+        self.pg.consulta(
+            f"update {TABLA} set respuesta = 'Texto que solo está en la tabla' "
+            "where documento_id = 'DOC-002';"
+        )
 
         with mock.patch.dict(os.environ, {"DATABASE_URL": self.pg.dsn(USUARIO)}):
-            base = documentos.cargar_base_conocimiento(inexistente)
+            base = documentos.cargar_base_conocimiento()
 
         self.assertEqual(base.origen, "almacen")
-        self.assertEqual(tuple(base.documentos), tuple(f"DOC-00{n}" for n in range(1, 9)))
+        self.assertEqual(
+            base.documentos["DOC-002"].respuesta,
+            "Texto que solo está en la tabla",
+        )
+        self.assertEqual(len(base.documentos), TOTAL_DOCUMENTOS)
 
-    def test_sin_database_url_usa_el_archivo_de_forma_explicita(self) -> None:
-        self.catalogo_en_temporal()
+    def test_sin_argumentos_y_sin_dsn_usa_el_archivo_por_omision(self) -> None:
+        """Sin `DATABASE_URL` la forma sin argumentos lee el archivo versionado."""
+
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("DATABASE_URL", None)
-            base = documentos.cargar_base_conocimiento(self.directorio / "agentes")
+            base = documentos.cargar_base_conocimiento()
 
         self.assertEqual(base.origen, "archivo")
         self.assertEqual(len(base.documentos), TOTAL_DOCUMENTOS)
+        self.assertEqual(
+            documentos.cargar_base_conocimiento_archivo(CATALOGO).documentos["DOC-001"],
+            base.documentos["DOC-001"],
+        )
 
     def test_con_la_tabla_vacia_falla_cerrado_sin_caer_al_archivo(self) -> None:
         self.catalogo_en_temporal()
@@ -538,11 +729,11 @@ class PruebaLector(BaseDocumentos):
 
         self.assertIn(TABLA, str(contexto.exception))
 
-    def test_sin_ruta_y_sin_base_falla_cerrado(self) -> None:
-        with mock.patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("DATABASE_URL", None)
-            with self.assertRaises(documentos.ErrorBaseConocimiento):
-                documentos.cargar_base_conocimiento()
+    def test_el_lector_no_acepta_una_ruta(self) -> None:
+        """La firma no admite ruta: forzar el archivo es una función aparte."""
+
+        with self.assertRaises(TypeError):
+            documentos.cargar_base_conocimiento(CATALOGO)  # type: ignore[call-arg]
 
 
 class PruebaAlmacen(BaseDocumentos):
@@ -624,24 +815,43 @@ class PruebaAlmacen(BaseDocumentos):
                     "0",
                 )
 
-    def test_service_role_puede_cargar_y_no_borrar(self) -> None:
+    def test_service_role_puede_cargar_y_reparar(self) -> None:
+        for privilegio in ("select", "insert", "update", "delete"):
+            with self.subTest(privilegio=privilegio):
+                self.assertEqual(
+                    self.pg.escalar(
+                        f"select has_table_privilege('service_role', '{TABLA}', "
+                        f"'{privilegio}')"
+                    ),
+                    "t",
+                )
+
+    def test_el_api_no_puede_borrar_ni_ejecutar_con_delete(self) -> None:
+        for rol in ("api_app", "anon", "authenticated"):
+            with self.subTest(rol=rol):
+                self.assertEqual(
+                    self.pg.escalar(
+                        f"select has_table_privilege('{rol}', '{TABLA}', 'delete')"
+                    ),
+                    "f",
+                )
+
+    def test_el_cargador_no_necesita_ejecutar_el_lector(self) -> None:
+        """El rol confiable escribe tablas y no ejecuta la función del API."""
+
         self.assertEqual(
             self.pg.escalar(
-                f"select has_table_privilege('service_role', '{TABLA}', 'insert')"
-            ),
-            "t",
-        )
-        self.assertEqual(
-            self.pg.escalar(
-                f"select has_table_privilege('service_role', '{TABLA}', 'update')"
-            ),
-            "t",
-        )
-        self.assertEqual(
-            self.pg.escalar(
-                f"select has_table_privilege('service_role', '{TABLA}', 'delete')"
+                "select has_function_privilege('service_role', "
+                "'public.documentos_conocimiento()', 'execute')"
             ),
             "f",
+        )
+        self.assertEqual(
+            self.pg.escalar(
+                "select has_function_privilege('api_app', "
+                "'public.documentos_conocimiento()', 'execute')"
+            ),
+            "t",
         )
 
 

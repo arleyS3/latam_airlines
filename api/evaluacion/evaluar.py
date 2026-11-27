@@ -629,7 +629,7 @@ class CapaPura:
                 estado,
                 rampa,
             )
-            from app.servicios.documentos import cargar_base_conocimiento
+            from app.servicios.documentos import cargar_base_conocimiento_archivo
         except ModuleNotFoundError as error:  # pragma: no cover - entorno incompleto
             raise ErrorEntorno(
                 f"falta el módulo puro {error.name} de app.servicios"
@@ -668,7 +668,7 @@ class CapaPura:
                 raise ErrorEntorno(f"falta el dato de solo lectura {ruta.relative_to(RAIZ_REPO)}")
 
         try:
-            self.base = cargar_base_conocimiento(json_base)
+            self.base = cargar_base_conocimiento_archivo(json_base)
             self.grafo = centinela.cargar_grafo(DIR_BUSQUEDA)
         except ValueError as error:
             raise ErrorEntorno(

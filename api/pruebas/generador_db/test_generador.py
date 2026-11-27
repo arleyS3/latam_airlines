@@ -64,6 +64,7 @@ from pg_local import (
     BASE,
     BASE_LIBRE,
     BASE_PAR,
+    BASE_TARDIA,
     MIGRACION_VERDAD,
     MIGRACIONES_GENERADOR,
     MIGRACIONES_PREVIAS,
@@ -419,6 +420,34 @@ select (select count(*) from public.equipaje
            and t.verdad->'incidencia' <> 'null'::jsonb)::text;
 """
 
+#: Cobertura de la verdad: maletas ``GENERADOR``, maletas sin verdad, alertas
+#: ``GENERADOR`` y alertas cuya maleta no tiene verdad.
+COBERTURA_SQL = """
+select (select count(*) from public.equipaje
+         where origen_generacion = 'GENERADOR')::text || '|' ||
+       (select count(*) from public.equipaje e
+         where e.origen_generacion = 'GENERADOR'
+           and not exists (select 1 from interno.verdad_simulacion t
+                            where t.equipaje_id = e.equipaje_id))::text || '|' ||
+       (select count(*) from public.alerta
+         where origen_generacion = 'GENERADOR')::text || '|' ||
+       (select count(*) from public.alerta a
+         where a.origen_generacion = 'GENERADOR'
+           and not exists (select 1 from interno.verdad_simulacion t
+                            where t.equipaje_id = a.equipaje_id))::text;
+"""
+
+#: Procedencia declarada por la verdad: registro vivo del generador,
+#: reconstrucción del backfill de ``018``, o ninguna (las filas de la semilla).
+VERDAD_FUENTE_SQL = """
+select (select count(*) from interno.verdad_simulacion
+         where verdad->>'fuente' = 'GENERADOR')::text || '|' ||
+       (select count(*) from interno.verdad_simulacion
+         where verdad->>'fuente' = 'RECONSTRUCCION')::text || '|' ||
+       (select count(*) from interno.verdad_simulacion
+         where verdad->>'fuente' is null)::text;
+"""
+
 #: Forma de la verdad y acuerdo con el hecho fabricado. Cada motivo agrega las
 #: maletas que lo incumplen; una verdad correcta no produce ningún motivo.
 VERDAD_DISCREPANCIAS_SQL = """
@@ -428,11 +457,17 @@ with verdades as (
       join public.equipaje e on e.equipaje_id = t.equipaje_id
      where e.origen_generacion = 'GENERADOR'
 ), problemas as (
-    -- Claves exactas: la verdad no gana campos que el generador no decidió.
+    -- Claves exactas: la verdad no gana campos que el generador no decidió, y
+    -- declara su procedencia (registro vivo o reconstrucción del backfill).
     select 'claves'::text as motivo, v.equipaje_id
       from verdades v
      where (select array_agg(k order by k) from jsonb_object_keys(v.verdad) as k)
-           is distinct from array['ciclo', 'destino', 'incidencia', 'origen', 'vuelo_id']
+           is distinct from array['ciclo', 'destino', 'fuente', 'incidencia',
+                                  'origen', 'vuelo_id']
+    union all
+    select 'fuente', v.equipaje_id
+      from verdades v
+     where v.verdad->>'fuente' not in ('GENERADOR', 'RECONSTRUCCION')
     union all
     -- El vuelo y los dos aeropuertos son los del hecho fabricado.
     select 'vuelo', v.equipaje_id
@@ -505,7 +540,8 @@ select coalesce(md5(string_agg(linea, E'\\n' order by linea)), 'vacio') from (
 #:
 #: 1. alertas ``GENERADOR`` derivadas por `detectar_alertas()`
 #: 2. alertas cuya maleta no tiene verdad (la verdad no puede clasificarlas)
-#: 3. alertas sobre una maleta con incidencia simulada (incidencia **real**)
+#: 3. alertas sobre una maleta **con** una incidencia fabricada (coincidencia con
+#:    la incidencia, no causa de la alerta: ver `GENERADOR.md` §14.2)
 #: 4. alertas sobre una maleta sin incidencia simulada (falso positivo)
 #: 5. falsos positivos que la verdad **no** explica: la etapa que la regla echó de
 #:    menos no está fabricada después del umbral de la alerta
@@ -615,7 +651,9 @@ pg = PostgresLocal()
 _error_preparacion: str | None = None
 
 
-def _preparar_base(base: str) -> None:
+def _preparar_base(
+    base: str, migraciones: tuple[str, ...] = MIGRACIONES_GENERADOR
+) -> None:
     aplicadas = pg.aplicar_migraciones(MIGRACIONES_PREVIAS, base=base)
     for nombre, resultado in aplicadas.items():
         if resultado.codigo != 0:
@@ -630,7 +668,7 @@ def _preparar_base(base: str) -> None:
         if paso.codigo != 0:
             raise RuntimeError(f"la preparación de {base} falló: {paso.error.strip()}")
 
-    aplicadas = pg.aplicar_migraciones(MIGRACIONES_GENERADOR, base=base)
+    aplicadas = pg.aplicar_migraciones(migraciones, base=base)
     for nombre, resultado in aplicadas.items():
         if resultado.codigo != 0:
             raise RuntimeError(
@@ -662,14 +700,40 @@ def _preparar_base(base: str) -> None:
         raise RuntimeError(f"no se pudo cargar el canario: {canario.error.strip()}")
 
 
+def _generar_antes_de_la_verdad() -> None:
+    """Fabrica operación y deriva alertas en la base que todavía no tiene 018.
+
+    Veinticuatro avances de 30 minutos con el detector entre ellos, como el
+    cron: así quedan maletas ``GENERADOR`` y una cola de alertas derivada, todo
+    **confirmado** en la base. Es el estado de la base del piloto: fabricó con
+    ``015`` y nada escribió todavía en ``interno.verdad_simulacion``.
+    """
+    sentencias = ["begin;", bloque_claims(claims_operador())]
+    for paso in range(24):
+        momento = T0 + timedelta(minutes=30 * paso)
+        sentencias.append(
+            f"select ({llamada(ahora=momento, clave=f'tardia-{paso}')})::text;")
+        sentencias.append("select public.detectar_alertas()::text;")
+    sentencias.append("commit;")
+    resultado = pg.psql("\n".join(sentencias), base=BASE_TARDIA)
+    if resultado.codigo != 0:
+        raise RuntimeError(
+            f"la generación previa a 018 falló en {BASE_TARDIA}: {resultado.error.strip()}"
+        )
+
+
 def setUpModule() -> None:  # noqa: N802 (nombre que exige unittest)
     global _error_preparacion
     try:
         pg.iniciar()
-        for base in (BASE_PAR, BASE_LIBRE):
+        for base in (BASE_PAR, BASE_LIBRE, BASE_TARDIA):
             pg.crear_base(base)
         for base in (BASE, BASE_PAR, BASE_LIBRE):
             _preparar_base(base)
+        # La base del piloto: generó con 015 y **sin** 018. El test de la verdad
+        # retroactiva aplica después 018 sobre este mismo estado.
+        _preparar_base(BASE_TARDIA, MIGRACIONES_GENERADOR[:-1])
+        _generar_antes_de_la_verdad()
     except Exception as error:  # noqa: BLE001 - se reporta como fallo, no como error
         _error_preparacion = f"no se pudo preparar la base desechable: {error}"
         pg.detener()
@@ -989,6 +1053,121 @@ class PruebasGeneracionSinAlertas(GeneradorBase):
         self.assertEqual(alertas, 0)
 
 
+# -- Verdad retroactiva (la base que ya había generado sin 018) ------------------
+
+
+class PruebasVerdadRetroactiva(GeneradorBase):
+    """``018`` no deja sin etiqueta a las maletas que se fabricaron antes de él.
+
+    La base ``latam_generador_tardia`` reprodujo el estado del piloto: ``001``–
+    ``004``, la semilla, ``010`` y ``015``, con operación ya fabricada y alertas
+    ya derivadas. Aplicar ``018`` ahí es el escenario que el verificador midió
+    (1627 maletas y 3 alertas sin verdad): la migración **rellena** la verdad a
+    partir de los hechos guardados en lugar de fallar cerrado, que la volvería
+    inaplicable en la base viva.
+    """
+
+    def test_018_rellena_la_verdad_de_lo_que_ya_se_habia_fabricado(self):
+        antes_semilla = self.escalar(HUELLA_SEMILLA_SQL, base=BASE_TARDIA)
+        antes_hechos = self.escalar(HUELLA_GENERADO_SQL, base=BASE_TARDIA)
+
+        maletas, sin_verdad, alertas, alertas_sin_verdad = (
+            int(parte) for parte in self.escalar(COBERTURA_SQL, base=BASE_TARDIA).split("|")
+        )
+        # El bloqueo, tal cual: hay hechos y alertas, y nada de verdad.
+        self.assertGreater(maletas, 0)
+        self.assertGreater(alertas, 0)
+        self.assertEqual(sin_verdad, maletas, "018 todavía no se aplicó")
+        self.assertEqual(alertas_sin_verdad, alertas)
+
+        aplicadas = self.pg.aplicar_migraciones((MIGRACION_VERDAD.name,), base=BASE_TARDIA)
+        resultado = aplicadas[MIGRACION_VERDAD.name]
+        self.assertEqual(resultado.codigo, 0, resultado.error.strip())
+
+        maletas, sin_verdad, alertas, alertas_sin_verdad = (
+            int(parte) for parte in self.escalar(COBERTURA_SQL, base=BASE_TARDIA).split("|")
+        )
+        self.assertEqual(sin_verdad, 0, "ninguna maleta anterior queda sin verdad")
+        self.assertEqual(alertas_sin_verdad, 0, "ninguna alerta anterior queda sin verdad")
+
+        # La reconstrucción reproduce los hechos guardados, no otros.
+        self.assertEqual(self.escalar(VERDAD_DISCREPANCIAS_SQL, base=BASE_TARDIA), "")
+        self.assertEqual(
+            self.escalar(VERDAD_CONTEO_SQL, base=BASE_TARDIA).split("|")[1], str(maletas)
+        )
+
+        # Procedencia explícita: nada de lo reconstruido se declara registro vivo.
+        generador, reconstruccion, sin_fuente = (
+            int(parte) for parte in self.escalar(VERDAD_FUENTE_SQL, base=BASE_TARDIA).split("|")
+        )
+        self.assertEqual((generador, reconstruccion), (0, maletas))
+        self.assertEqual(sin_fuente, 1, "el canario de la semilla no declara procedencia")
+
+        # No pisa la verdad que ya existía ni toca ninguna otra tabla.
+        self.assertEqual(
+            self.escalar(
+                "select verdad::text from interno.verdad_simulacion "
+                "where equipaje_id = 'BAG-000001'",
+                base=BASE_TARDIA,
+            ),
+            '{"canario": true}',
+        )
+        self.assertEqual(self.escalar(HUELLA_SEMILLA_SQL, base=BASE_TARDIA), antes_semilla)
+        self.assertEqual(self.escalar(HUELLA_GENERADO_SQL, base=BASE_TARDIA), antes_hechos)
+
+    def test_la_generacion_posterior_se_sigue_registrando_en_vivo(self):
+        # Después del backfill, una franja nueva escribe verdad de la otra clase:
+        # registro vivo, no reconstrucción. La migración se aplica aquí también
+        # para que el caso corra solo: es idempotente.
+        aplicadas = self.pg.aplicar_migraciones((MIGRACION_VERDAD.name,), base=BASE_TARDIA)
+        resultado = aplicadas[MIGRACION_VERDAD.name]
+        self.assertEqual(resultado.codigo, 0, resultado.error.strip())
+        _, salidas = self.generar_varias(
+            [{"ahora": T0 + timedelta(hours=13), "clave": "posterior-1"}],
+            COBERTURA_SQL,
+            VERDAD_FUENTE_SQL,
+            base=BASE_TARDIA,
+        )
+        maletas, sin_verdad, _, alertas_sin_verdad = (
+            int(parte) for parte in salidas[0].split("|")
+        )
+        self.assertEqual(sin_verdad, 0)
+        self.assertEqual(alertas_sin_verdad, 0)
+        generador, reconstruccion, sin_fuente = (
+            int(parte) for parte in salidas[1].split("|")
+        )
+        self.assertGreater(generador, 0, "la franja nueva se registra en vivo")
+        self.assertGreater(reconstruccion, 0, "lo anterior sigue siendo reconstrucción")
+        # Una verdad por maleta generada; el canario de la semilla queda aparte.
+        self.assertEqual(generador + reconstruccion, maletas)
+        self.assertEqual(sin_fuente, 1)
+
+    def test_api_app_no_puede_leer_la_verdad(self):
+        # La verdad es interna: ni USAGE sobre el esquema ni SELECT sobre la tabla.
+        self.assertEqual(
+            self.escalar("select has_schema_privilege('api_app', 'interno', 'USAGE')::text"),
+            "false",
+        )
+        self.assertEqual(
+            self.escalar(
+                "select has_table_privilege('api_app', "
+                "'interno.verdad_simulacion', 'SELECT')::text"
+            ),
+            "false",
+        )
+
+    def test_la_migracion_no_contiene_ddl(self):
+        # Sin DDL: reaplicarla es seguro y no toca esquema ni datos ajenos. Los
+        # cuerpos `$$…$$` (funciones y bloques) se enmascaran para no confundir
+        # su SQL interno con DDL de la migración.
+        texto = MIGRACION_VERDAD.read_text(encoding="utf-8")
+        sin_cuerpos = re.sub(r"\$\$.*?\$\$", "$$$$", texto, flags=re.S)
+        for prohibido in (
+            "create table", "alter table", "create index", "drop ", "truncate",
+        ):
+            self.assertNotIn(prohibido, sin_cuerpos.lower(), prohibido)
+
+
 # -- Verdad del simulador --------------------------------------------------
 
 
@@ -999,9 +1178,10 @@ class PruebasVerdadSimulacion(GeneradorBase):
     misma transacción y desde las mismas variables que usó para insertar los
     hechos: la incidencia simulada y el ciclo de seis lecturas con sus
     instantes. Con eso una alerta derivada por `detectar_alertas()` se puede
-    clasificar en real (la maleta tiene incidencia simulada) o falso positivo
-    (no la tiene; la lectura que la regla echó de menos está fabricada después
-    del umbral de la alerta).
+    clasificar en `CON_INCIDENCIA_FABRICADA` (la maleta **además** tiene una
+    incidencia fabricada: coincidencia, no causa) o `SIN_INCIDENCIA_FABRICADA`
+    (la lectura que la regla echó de menos está fabricada después del umbral de
+    la alerta).
     """
 
     def test_la_generacion_escribe_la_verdad_de_cada_maleta(self):
@@ -1080,12 +1260,87 @@ class PruebasVerdadSimulacion(GeneradorBase):
         self.assertEqual(sin_verdad, 0, "toda alerta tiene verdad que la clasifique")
         self.assertEqual(
             reales + falsos, total,
-            "cada alerta queda en real o falso positivo, sin resto",
+            "cada alerta queda con o sin incidencia fabricada, sin resto",
         )
         self.assertEqual(
             sin_explicacion, 0,
             "un falso positivo siempre tiene la lectura fabricada después del umbral",
         )
+
+    def test_la_clasificacion_ve_una_incidencia_declarada_y_no_la_inventa(self):
+        """El clasificador no puede ser ciego a una verdad siempre nula.
+
+        Con la verdad tal como la escribe el generador, los dos ramos de la
+        clasificación se ejercen: primero se comprueba que hay incidencias
+        declaradas (una verdad siempre `null` falla aquí), después que un falso
+        positivo con la lectura fabricada después del umbral se explica, y
+        finalmente se declara una incidencia sobre una maleta **alertada** y se
+        exige que el ramo `CON_INCIDENCIA_FABRICADA` cuente exactamente 1. Todo en
+        una transacción revertida: no queda rastro.
+        """
+        sentencias = ["begin;", bloque_claims(claims_operador())]
+        for paso in range(24):
+            momento = T0 + timedelta(minutes=30 * paso)
+            sentencias.append(
+                f"select ({llamada(ahora=momento, clave=f'clasificar-{paso}')})::text;")
+            sentencias.append("select public.detectar_alertas()::text;")
+        sentencias += [ALERTAS_CLASIFICADAS_SQL, VERDAD_CONTEO_SQL, "rollback;"]
+        salidas = lineas(self.psql_ok("\n".join(sentencias)))
+
+        total, sin_verdad, reales, falsos, sin_explicacion = (
+            int(parte) for parte in salidas[-2].split("|")
+        )
+        con_incidencia = int(salidas[-1].split("|")[5])
+        self.assertGreater(total, 0)
+        self.assertEqual(sin_verdad, 0)
+        # El generador **sí** declara incidencias: una verdad siempre nula muere aquí.
+        self.assertGreater(con_incidencia, 0, "la verdad declara incidencias fabricadas")
+        # Y sin ninguna alerta sobre esas maletas, el ramo
+        # CON_INCIDENCIA_FABRICADA no cuenta nada: el clasificador lee la
+        # etiqueta, no la deduce.
+        self.assertEqual((reales, falsos, sin_explicacion), (0, total, 0))
+
+        # Se declara una incidencia sobre una maleta alertada: el ramo
+        # CON_INCIDENCIA_FABRICADA debe pasar de 0 a 1, y el falso positivo
+        # restante sigue explicado.
+        mutacion = (
+            "update interno.verdad_simulacion set verdad = jsonb_set(verdad, "
+            "'{incidencia}', '{\"incidencia_id\": \"INC-SINTETICA\", "
+            "\"tipo_incidencia\": \"NO_ENTREGADO_EN_PLAZO\", "
+            "\"fecha_reporte_utc\": \"2026-12-01T00:00:00Z\"}'::jsonb) "
+            "where equipaje_id = (select equipaje_id from public.alerta "
+            "where origen_generacion = 'GENERADOR' order by alerta_id limit 1);"
+        )
+        clasificacion = self.psql_ok("\n".join([
+            "begin;",
+            *sentencias[1:-2],
+            mutacion,
+            ALERTAS_CLASIFICADAS_SQL,
+            "rollback;",
+        ]))
+        total, sin_verdad, reales, falsos, sin_explicacion = (
+            int(parte) for parte in lineas(clasificacion)[-1].split("|")
+        )
+        self.assertEqual(reales, 1, "una incidencia declarada se clasifica como CON_INCIDENCIA_FABRICADA")
+        self.assertEqual(falsos, total - 1)
+        self.assertEqual(sin_explicacion, 0)
+
+        # Y si la verdad fuera siempre nula, el clasificador no inventa coincidencias
+        # con incidencia fabricada: el ramo vuelve a 0 y todas las alertas son
+        # falsos positivos.
+        siempre_nula = self.psql_ok("\n".join([
+            "begin;",
+            *sentencias[1:-2],
+            "update interno.verdad_simulacion "
+            "set verdad = jsonb_set(verdad, '{incidencia}', 'null'::jsonb);",
+            ALERTAS_CLASIFICADAS_SQL,
+            "rollback;",
+        ]))
+        total, sin_verdad, reales, falsos, sin_explicacion = (
+            int(parte) for parte in lineas(siempre_nula)[-1].split("|")
+        )
+        self.assertEqual((reales, sin_explicacion), (0, 0))
+        self.assertEqual(falsos, total)
 
     def test_re_aplicar_la_migracion_es_seguro(self):
         # 018 no crea tablas, columnas ni índices: reemplaza la función y repite
@@ -1498,6 +1753,133 @@ class PruebasPrivilegios(GeneradorBase):
         finally:
             hilo.join()
         self.assertEqual(sqlstate(resultado.error), SQLSTATE_CANCELADO)
+
+
+# -- Verdad reconstruida: sondas de la foto del backfill ----------------------
+
+
+BASE_RECONSTRUIDA = "latam_generador_reconstruida"
+
+
+class PruebasVerdadReconstruida(GeneradorBase):
+    """Sondas sobre bases que generaron con `015` y nunca aplicaron `018`.
+
+    Cada caso construye su propia base desde cero —`001`–`004`, la semilla,
+    `010`, `015` y operación real fabricada, **sin** `018`—, la muta a su manera
+    y solo entonces aplica la migración. Son bases nuevas a propósito: el estado
+    anterior a `018` no se puede recuperar después de aplicarlo y cada sonda
+    necesita uno distinto.
+
+    Fijan por escrito tres cosas que la revisión comprobó a mano: que el backfill
+    no pisa una verdad previa, que una incidencia borrada se reconstruye como
+    ausencia —límite del instrumento, no una virtud— y que la reconstrucción es
+    una foto que no sigue a los hechos.
+    """
+
+    def nueva_base(self, sufijo: str, pasos: int = 3) -> str:
+        """Crea y deja lista una base sin `018`, con operación ya fabricada."""
+        base = f"{BASE_RECONSTRUIDA}_{sufijo}"
+        self.pg.crear_base(base)
+        _preparar_base(base, MIGRACIONES_GENERADOR[:-1])
+        sentencias = ["begin;", bloque_claims(claims_operador())]
+        for paso in range(pasos):
+            momento = T0 + timedelta(minutes=30 * paso)
+            sentencias.append(
+                f"select ({llamada(ahora=momento, clave=f'reconstruida-{paso}')})::text;")
+        sentencias.append("commit;")
+        self.psql_ok("\n".join(sentencias), base=base)
+        return base
+
+    def aplicar(self, base: str) -> None:
+        aplicadas = self.pg.aplicar_migraciones((MIGRACION_VERDAD.name,), base=base)
+        resultado = aplicadas[MIGRACION_VERDAD.name]
+        self.assertEqual(resultado.codigo, 0, resultado.error.strip())
+
+    def test_el_backfill_no_pisa_una_verdad_previa_de_una_maleta_generador(self):
+        base = self.nueva_base("previa")
+        equipaje = self.escalar(
+            "select min(equipaje_id) from public.equipaje "
+            "where origen_generacion = 'GENERADOR'",
+            base=base,
+        )
+        self.assertNotEqual(equipaje, "")
+        self.psql_ok(
+            "insert into interno.verdad_simulacion (equipaje_id, verdad) "
+            f"values ('{equipaje}', '{{\"mio\": true}}'::jsonb);",
+            base=base,
+        )
+        fila = (
+            "select equipaje_id || '|' || verdad::text || '|' || generado_en::text "
+            f"from interno.verdad_simulacion where equipaje_id = '{equipaje}'"
+        )
+        antes = self.escalar(fila, base=base)
+        self.assertIn('{"mio": true}', antes)
+
+        self.aplicar(base)
+
+        self.assertEqual(self.escalar(fila, base=base), antes, "la fila previa no cambia")
+        maletas, sin_verdad = (
+            int(parte) for parte in self.escalar(COBERTURA_SQL, base=base).split("|")[:2]
+        )
+        self.assertGreater(maletas, 1)
+        self.assertEqual(sin_verdad, 0, "y ninguna maleta queda sin verdad")
+
+    def test_una_incidencia_borrada_se_reconstruye_como_ausencia(self):
+        # Límite del instrumento: la reconstrucción lee los hechos que encuentra,
+        # así que un borrado posterior se registra como si nunca hubiera existido.
+        # Veinticuatro avances para que existan incidencias fabricadas.
+        base = self.nueva_base("sin_incidencia", pasos=24)
+        equipaje = self.escalar(
+            "select min(equipaje_id) from public.incidencia "
+            "where origen_generacion = 'GENERADOR'",
+            base=base,
+        )
+        self.assertNotEqual(equipaje, "", "la base debe tener incidencias fabricadas")
+        self.psql_ok(
+            "delete from public.incidencia "
+            f"where equipaje_id = '{equipaje}' and origen_generacion = 'GENERADOR';",
+            base=base,
+        )
+
+        self.aplicar(base)
+
+        self.assertEqual(
+            self.escalar(
+                "select verdad->>'fuente' || '|' || (verdad->'incidencia')::text "
+                f"from interno.verdad_simulacion where equipaje_id = '{equipaje}'",
+                base=base,
+            ),
+            "RECONSTRUCCION|null",
+        )
+        self.assertEqual(
+            self.escalar(
+                "select case when verdad->'incidencia' = 'null'::jsonb "
+                "then 'SIN' else 'CON' end "
+                f"from interno.verdad_simulacion where equipaje_id = '{equipaje}'",
+                base=base,
+            ),
+            "SIN",
+        )
+
+    def test_la_reconstruccion_es_una_foto_y_no_sigue_a_los_hechos(self):
+        base = self.nueva_base("foto")
+        self.aplicar(base)
+        antes = self.escalar(HUELLA_VERDAD_SQL, base=base)
+        self.assertNotEqual(antes, "vacio")
+
+        self.psql_ok(
+            "update public.evento_escaneo "
+            "set fecha_hora_utc = fecha_hora_utc + interval '2 hours' "
+            "where evento_id = (select min(evento_id) from public.evento_escaneo "
+            "where origen_generacion = 'GENERADOR');",
+            base=base,
+        )
+        self.aplicar(base)
+
+        self.assertEqual(self.escalar(HUELLA_VERDAD_SQL, base=base), antes)
+        # Y la foto quedó desactualizada respecto de los hechos: la discrepancia
+        # con `evento_escaneo` se ve, la etiqueta vieja no se corrige sola.
+        self.assertNotEqual(self.escalar(VERDAD_DISCREPANCIAS_SQL, base=base), "")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,1455 @@
+{
+  "esquema": "paridad.referencias",
+  "version": 2,
+  "nota": "Dos capas separadas: 'referencia_historica' conserva las filas originales de datasets/ (base, busqueda, agentes) como evidencia fuente; 'proyeccion_api' fija la respuesta esperada con solo los campos del contrato (AGENT.md §9), con el estado derivado al corte. Los ejemplo ilustrativos de AGENT.md viven aparte y nunca son observados.",
+  "capturado_de": [
+    "datasets/base/equipajes.csv",
+    "datasets/base/eventos_escaneo.csv",
+    "datasets/base/incidencias.csv",
+    "datasets/busqueda/nodos.csv",
+    "datasets/busqueda/conexiones.csv",
+    "datasets/busqueda/casos_busqueda.csv",
+    "datasets/agentes/alertas.csv",
+    "datasets/agentes/consultas.csv"
+  ],
+  "referencia_historica": {
+    "nota": "Filas originales de datasets/, tal como están almacenadas (UTC +00:00), sin recortar al corte ni derivar estado. Es evidencia fuente: no es una respuesta esperada del API.",
+    "cortes_documentados": {
+      "BAG-000040": "2026-07-01T17:36:00Z",
+      "BAG-007547": "2026-09-10T04:00:00Z"
+    },
+    "eventos_escaneo": {
+      "BAG-000040": [
+        {
+          "evento_id": "EVT-0000226",
+          "equipaje_id": "BAG-000040",
+          "vuelo_id": "VUE-0001",
+          "nodo_id": "SCL01",
+          "aeropuerto": "SCL",
+          "tipo_evento": "CHECKIN",
+          "fecha_hora_utc": "2026-07-01T17:16:00+00:00",
+          "tecnologia": "QR",
+          "resultado_lectura": "CONFIRMADO"
+        },
+        {
+          "evento_id": "EVT-0000227",
+          "equipaje_id": "BAG-000040",
+          "vuelo_id": "VUE-0001",
+          "nodo_id": "SCL02",
+          "aeropuerto": "SCL",
+          "tipo_evento": "CLASIFICACION_ORIGEN",
+          "fecha_hora_utc": "2026-07-01T18:00:48+00:00",
+          "tecnologia": "BLE",
+          "resultado_lectura": "CONFIRMADO"
+        },
+        {
+          "evento_id": "EVT-0000228",
+          "equipaje_id": "BAG-000040",
+          "vuelo_id": "VUE-0001",
+          "nodo_id": "SCL06",
+          "aeropuerto": "SCL",
+          "tipo_evento": "CARGA_CONFIRMADA",
+          "fecha_hora_utc": "2026-07-01T19:12:00+00:00",
+          "tecnologia": "QR",
+          "resultado_lectura": "CONFIRMADO"
+        },
+        {
+          "evento_id": "EVT-0000229",
+          "equipaje_id": "BAG-000040",
+          "vuelo_id": "VUE-0001",
+          "nodo_id": "LIM01",
+          "aeropuerto": "LIM",
+          "tipo_evento": "DESCARGA_CONFIRMADA",
+          "fecha_hora_utc": "2026-07-01T23:08:00+00:00",
+          "tecnologia": "QR",
+          "resultado_lectura": "CONFIRMADO"
+        },
+        {
+          "evento_id": "EVT-0000230",
+          "equipaje_id": "BAG-000040",
+          "vuelo_id": "VUE-0001",
+          "nodo_id": "LIM03",
+          "aeropuerto": "LIM",
+          "tipo_evento": "CLASIFICACION_DESTINO",
+          "fecha_hora_utc": "2026-07-01T23:17:00+00:00",
+          "tecnologia": "BLE",
+          "resultado_lectura": "CONFIRMADO"
+        },
+        {
+          "evento_id": "EVT-0000231",
+          "equipaje_id": "BAG-000040",
+          "vuelo_id": "VUE-0001",
+          "nodo_id": "LIM06",
+          "aeropuerto": "LIM",
+          "tipo_evento": "INGRESO_FAJA",
+          "fecha_hora_utc": "2026-07-01T23:48:00+00:00",
+          "tecnologia": "QR",
+          "resultado_lectura": "CONFIRMADO"
+        }
+      ],
+      "BAG-007547": [
+        {
+          "evento_id": "EVT-0044182",
+          "equipaje_id": "BAG-007547",
+          "vuelo_id": "VUE-0152",
+          "nodo_id": "SCL01",
+          "aeropuerto": "SCL",
+          "tipo_evento": "CHECKIN",
+          "fecha_hora_utc": "2026-09-09T21:36:00+00:00",
+          "tecnologia": "QR",
+          "resultado_lectura": "CONFIRMADO"
+        },
+        {
+          "evento_id": "EVT-0044183",
+          "equipaje_id": "BAG-007547",
+          "vuelo_id": "VUE-0152",
+          "nodo_id": "SCL02",
+          "aeropuerto": "SCL",
+          "tipo_evento": "CLASIFICACION_ORIGEN",
+          "fecha_hora_utc": "2026-09-09T21:55:36+00:00",
+          "tecnologia": "BLE",
+          "resultado_lectura": "CONFIRMADO"
+        },
+        {
+          "evento_id": "EVT-0044184",
+          "equipaje_id": "BAG-007547",
+          "vuelo_id": "VUE-0152",
+          "nodo_id": "SCL06",
+          "aeropuerto": "SCL",
+          "tipo_evento": "CARGA_CONFIRMADA",
+          "fecha_hora_utc": "2026-09-09T22:20:00+00:00",
+          "tecnologia": "QR",
+          "resultado_lectura": "CONFIRMADO"
+        },
+        {
+          "evento_id": "EVT-0044185",
+          "equipaje_id": "BAG-007547",
+          "vuelo_id": "VUE-0152",
+          "nodo_id": "LIM01",
+          "aeropuerto": "LIM",
+          "tipo_evento": "DESCARGA_CONFIRMADA",
+          "fecha_hora_utc": "2026-09-10T02:35:00+00:00",
+          "tecnologia": "QR",
+          "resultado_lectura": "CONFIRMADO"
+        },
+        {
+          "evento_id": "EVT-0044186",
+          "equipaje_id": "BAG-007547",
+          "vuelo_id": "VUE-0152",
+          "nodo_id": "LIM03",
+          "aeropuerto": "LIM",
+          "tipo_evento": "CLASIFICACION_DESTINO",
+          "fecha_hora_utc": "2026-09-10T02:46:00+00:00",
+          "tecnologia": "BLE",
+          "resultado_lectura": "CONFIRMADO"
+        },
+        {
+          "evento_id": "EVT-0044187",
+          "equipaje_id": "BAG-007547",
+          "vuelo_id": "VUE-0152",
+          "nodo_id": "LIM06",
+          "aeropuerto": "LIM",
+          "tipo_evento": "INGRESO_FAJA",
+          "fecha_hora_utc": "2026-09-10T05:52:00+00:00",
+          "tecnologia": "QR",
+          "resultado_lectura": "CONFIRMADO"
+        }
+      ]
+    },
+    "incidencias": [
+      {
+        "incidencia_id": "INC-00251",
+        "equipaje_id": "BAG-007547",
+        "vuelo_id": "VUE-0152",
+        "fecha_reporte_utc": "2026-09-10T04:00:00+00:00",
+        "tipo_incidencia": "NO_ENTREGADO_EN_PLAZO",
+        "ultimo_nodo_confirmado": "LIM03",
+        "estado_incidencia": "RESUELTA",
+        "fecha_resolucion_utc": "2026-09-10T05:52:00+00:00"
+      }
+    ],
+    "consultas": [
+      {
+        "consulta_id": "CON-00001",
+        "equipaje_id": "BAG-000040",
+        "fecha_hora_utc": "2026-07-01T17:36:00+00:00",
+        "tipo_consulta": "CONSULTA_ESTADO",
+        "canal": "APP",
+        "alerta_id": "",
+        "estado_atencion": "PENDIENTE",
+        "requiere_humano": "False"
+      }
+    ],
+    "casos": [
+      {
+        "caso_id": "CAS-0001",
+        "equipaje_id": "BAG-006806",
+        "vuelo_id": "VUE-0137",
+        "fecha_alerta_utc": "2026-09-02T10:32:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0002",
+        "equipaje_id": "BAG-000967",
+        "vuelo_id": "VUE-0020",
+        "fecha_alerta_utc": "2026-07-11T11:38:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0003",
+        "equipaje_id": "BAG-000422",
+        "vuelo_id": "VUE-0009",
+        "fecha_alerta_utc": "2026-07-05T19:07:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0004",
+        "equipaje_id": "BAG-007144",
+        "vuelo_id": "VUE-0144",
+        "fecha_alerta_utc": "2026-09-04T23:49:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0005",
+        "equipaje_id": "BAG-005596",
+        "vuelo_id": "VUE-0112",
+        "fecha_alerta_utc": "2026-08-23T23:22:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0006",
+        "equipaje_id": "BAG-005882",
+        "vuelo_id": "VUE-0118",
+        "fecha_alerta_utc": "2026-08-26T10:53:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0007",
+        "equipaje_id": "BAG-001991",
+        "vuelo_id": "VUE-0040",
+        "fecha_alerta_utc": "2026-07-21T10:32:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0008",
+        "equipaje_id": "BAG-003573",
+        "vuelo_id": "VUE-0071",
+        "fecha_alerta_utc": "2026-08-05T10:32:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0009",
+        "equipaje_id": "BAG-008171",
+        "vuelo_id": "VUE-0164",
+        "fecha_alerta_utc": "2026-09-15T13:12:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0010",
+        "equipaje_id": "BAG-001020",
+        "vuelo_id": "VUE-0021",
+        "fecha_alerta_utc": "2026-07-11T14:12:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0011",
+        "equipaje_id": "BAG-007547",
+        "vuelo_id": "VUE-0152",
+        "fecha_alerta_utc": "2026-09-10T04:00:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0012",
+        "equipaje_id": "BAG-000780",
+        "vuelo_id": "VUE-0016",
+        "fecha_alerta_utc": "2026-07-10T00:35:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0013",
+        "equipaje_id": "BAG-003144",
+        "vuelo_id": "VUE-0063",
+        "fecha_alerta_utc": "2026-08-03T01:21:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM01",
+        "nodo_objetivo": "LIM06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0014",
+        "equipaje_id": "BAG-004491",
+        "vuelo_id": "VUE-0089",
+        "fecha_alerta_utc": "2026-08-14T00:38:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0015",
+        "equipaje_id": "BAG-007887",
+        "vuelo_id": "VUE-0159",
+        "fecha_alerta_utc": "2026-09-14T03:55:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0016",
+        "equipaje_id": "BAG-000400",
+        "vuelo_id": "VUE-0009",
+        "fecha_alerta_utc": "2026-07-06T00:23:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0017",
+        "equipaje_id": "BAG-004670",
+        "vuelo_id": "VUE-0092",
+        "fecha_alerta_utc": "2026-08-15T16:14:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0018",
+        "equipaje_id": "BAG-006241",
+        "vuelo_id": "VUE-0126",
+        "fecha_alerta_utc": "2026-08-29T04:57:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0019",
+        "equipaje_id": "BAG-000954",
+        "vuelo_id": "VUE-0019",
+        "fecha_alerta_utc": "2026-07-11T05:54:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0020",
+        "equipaje_id": "BAG-006698",
+        "vuelo_id": "VUE-0135",
+        "fecha_alerta_utc": "2026-09-01T05:21:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0021",
+        "equipaje_id": "BAG-003763",
+        "vuelo_id": "VUE-0075",
+        "fecha_alerta_utc": "2026-08-07T14:12:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0022",
+        "equipaje_id": "BAG-006745",
+        "vuelo_id": "VUE-0135",
+        "fecha_alerta_utc": "2026-08-31T23:50:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0023",
+        "equipaje_id": "BAG-006525",
+        "vuelo_id": "VUE-0131",
+        "fecha_alerta_utc": "2026-08-30T10:32:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0024",
+        "equipaje_id": "BAG-004999",
+        "vuelo_id": "VUE-0099",
+        "fecha_alerta_utc": "2026-08-17T19:07:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0025",
+        "equipaje_id": "BAG-004467",
+        "vuelo_id": "VUE-0089",
+        "fecha_alerta_utc": "2026-08-13T19:07:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0026",
+        "equipaje_id": "BAG-004267",
+        "vuelo_id": "VUE-0085",
+        "fecha_alerta_utc": "2026-08-12T11:24:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0027",
+        "equipaje_id": "BAG-009072",
+        "vuelo_id": "VUE-0182",
+        "fecha_alerta_utc": "2026-09-24T13:12:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0028",
+        "equipaje_id": "BAG-004833",
+        "vuelo_id": "VUE-0095",
+        "fecha_alerta_utc": "2026-08-15T23:22:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0029",
+        "equipaje_id": "BAG-001219",
+        "vuelo_id": "VUE-0025",
+        "fecha_alerta_utc": "2026-07-14T14:12:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      },
+      {
+        "caso_id": "CAS-0030",
+        "equipaje_id": "BAG-000021",
+        "vuelo_id": "VUE-0001",
+        "fecha_alerta_utc": "2026-07-01T19:16:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "estado_caso": "PENDIENTE_VERIFICACION"
+      }
+    ],
+    "alertas": [
+      {
+        "alerta_id": "ALT-00001",
+        "caso_id": "CAS-0001",
+        "equipaje_id": "BAG-006806",
+        "vuelo_id": "VUE-0137",
+        "fecha_alerta_utc": "2026-09-02T10:32:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00002",
+        "caso_id": "CAS-0002",
+        "equipaje_id": "BAG-000967",
+        "vuelo_id": "VUE-0020",
+        "fecha_alerta_utc": "2026-07-11T11:38:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00003",
+        "caso_id": "CAS-0003",
+        "equipaje_id": "BAG-000422",
+        "vuelo_id": "VUE-0009",
+        "fecha_alerta_utc": "2026-07-05T19:07:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00004",
+        "caso_id": "CAS-0004",
+        "equipaje_id": "BAG-007144",
+        "vuelo_id": "VUE-0144",
+        "fecha_alerta_utc": "2026-09-04T23:49:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00005",
+        "caso_id": "CAS-0005",
+        "equipaje_id": "BAG-005596",
+        "vuelo_id": "VUE-0112",
+        "fecha_alerta_utc": "2026-08-23T23:22:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00006",
+        "caso_id": "CAS-0006",
+        "equipaje_id": "BAG-005882",
+        "vuelo_id": "VUE-0118",
+        "fecha_alerta_utc": "2026-08-26T10:53:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00007",
+        "caso_id": "CAS-0007",
+        "equipaje_id": "BAG-001991",
+        "vuelo_id": "VUE-0040",
+        "fecha_alerta_utc": "2026-07-21T10:32:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00008",
+        "caso_id": "CAS-0008",
+        "equipaje_id": "BAG-003573",
+        "vuelo_id": "VUE-0071",
+        "fecha_alerta_utc": "2026-08-05T10:32:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00009",
+        "caso_id": "CAS-0009",
+        "equipaje_id": "BAG-008171",
+        "vuelo_id": "VUE-0164",
+        "fecha_alerta_utc": "2026-09-15T13:12:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00010",
+        "caso_id": "CAS-0010",
+        "equipaje_id": "BAG-001020",
+        "vuelo_id": "VUE-0021",
+        "fecha_alerta_utc": "2026-07-11T14:12:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00011",
+        "caso_id": "CAS-0011",
+        "equipaje_id": "BAG-007547",
+        "vuelo_id": "VUE-0152",
+        "fecha_alerta_utc": "2026-09-10T04:00:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "prioridad": "ALTA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00012",
+        "caso_id": "CAS-0012",
+        "equipaje_id": "BAG-000780",
+        "vuelo_id": "VUE-0016",
+        "fecha_alerta_utc": "2026-07-10T00:35:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "prioridad": "ALTA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00013",
+        "caso_id": "CAS-0013",
+        "equipaje_id": "BAG-003144",
+        "vuelo_id": "VUE-0063",
+        "fecha_alerta_utc": "2026-08-03T01:21:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM01",
+        "nodo_objetivo": "LIM06",
+        "prioridad": "ALTA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00014",
+        "caso_id": "CAS-0014",
+        "equipaje_id": "BAG-004491",
+        "vuelo_id": "VUE-0089",
+        "fecha_alerta_utc": "2026-08-14T00:38:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "prioridad": "ALTA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00015",
+        "caso_id": "CAS-0015",
+        "equipaje_id": "BAG-007887",
+        "vuelo_id": "VUE-0159",
+        "fecha_alerta_utc": "2026-09-14T03:55:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "prioridad": "ALTA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00016",
+        "caso_id": "CAS-0016",
+        "equipaje_id": "BAG-000400",
+        "vuelo_id": "VUE-0009",
+        "fecha_alerta_utc": "2026-07-06T00:23:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "prioridad": "ALTA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00017",
+        "caso_id": "CAS-0017",
+        "equipaje_id": "BAG-004670",
+        "vuelo_id": "VUE-0092",
+        "fecha_alerta_utc": "2026-08-15T16:14:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "prioridad": "ALTA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00018",
+        "caso_id": "CAS-0018",
+        "equipaje_id": "BAG-006241",
+        "vuelo_id": "VUE-0126",
+        "fecha_alerta_utc": "2026-08-29T04:57:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "prioridad": "ALTA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00019",
+        "caso_id": "CAS-0019",
+        "equipaje_id": "BAG-000954",
+        "vuelo_id": "VUE-0019",
+        "fecha_alerta_utc": "2026-07-11T05:54:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "prioridad": "ALTA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00020",
+        "caso_id": "CAS-0020",
+        "equipaje_id": "BAG-006698",
+        "vuelo_id": "VUE-0135",
+        "fecha_alerta_utc": "2026-09-01T05:21:00+00:00",
+        "aeropuerto": "LIM",
+        "tipo_alerta": "ENTREGA_NO_CONFIRMADA",
+        "ultimo_nodo_confirmado": "LIM03",
+        "nodo_objetivo": "LIM06",
+        "prioridad": "ALTA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00021",
+        "caso_id": "CAS-0021",
+        "equipaje_id": "BAG-003763",
+        "vuelo_id": "VUE-0075",
+        "fecha_alerta_utc": "2026-08-07T14:12:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00022",
+        "caso_id": "CAS-0022",
+        "equipaje_id": "BAG-006745",
+        "vuelo_id": "VUE-0135",
+        "fecha_alerta_utc": "2026-08-31T23:50:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00023",
+        "caso_id": "CAS-0023",
+        "equipaje_id": "BAG-006525",
+        "vuelo_id": "VUE-0131",
+        "fecha_alerta_utc": "2026-08-30T10:32:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00024",
+        "caso_id": "CAS-0024",
+        "equipaje_id": "BAG-004999",
+        "vuelo_id": "VUE-0099",
+        "fecha_alerta_utc": "2026-08-17T19:07:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00025",
+        "caso_id": "CAS-0025",
+        "equipaje_id": "BAG-004467",
+        "vuelo_id": "VUE-0089",
+        "fecha_alerta_utc": "2026-08-13T19:07:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00026",
+        "caso_id": "CAS-0026",
+        "equipaje_id": "BAG-004267",
+        "vuelo_id": "VUE-0085",
+        "fecha_alerta_utc": "2026-08-12T11:24:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00027",
+        "caso_id": "CAS-0027",
+        "equipaje_id": "BAG-009072",
+        "vuelo_id": "VUE-0182",
+        "fecha_alerta_utc": "2026-09-24T13:12:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00028",
+        "caso_id": "CAS-0028",
+        "equipaje_id": "BAG-004833",
+        "vuelo_id": "VUE-0095",
+        "fecha_alerta_utc": "2026-08-15T23:22:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00029",
+        "caso_id": "CAS-0029",
+        "equipaje_id": "BAG-001219",
+        "vuelo_id": "VUE-0025",
+        "fecha_alerta_utc": "2026-07-14T14:12:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      },
+      {
+        "alerta_id": "ALT-00030",
+        "caso_id": "CAS-0030",
+        "equipaje_id": "BAG-000021",
+        "vuelo_id": "VUE-0001",
+        "fecha_alerta_utc": "2026-07-01T19:16:00+00:00",
+        "aeropuerto": "SCL",
+        "tipo_alerta": "CARGA_SIN_ESCANEO",
+        "ultimo_nodo_confirmado": "SCL02",
+        "nodo_objetivo": "SCL06",
+        "prioridad": "MEDIA",
+        "estado_alerta": "PENDIENTE_REVISION",
+        "origen_alerta": "REGLA_SIMULADA"
+      }
+    ]
+  },
+  "proyeccion_api": {
+    "nota": "Respuestas esperadas con solo los campos del contrato (AGENT.md §9): EstadoEquipaje y la ruta de AlertaDetalle. La incidencia se deriva al corte; campos de la fila fuente como fecha_resolucion_utc o ultimo_nodo_confirmado no se publican.",
+    "rutas": [
+      {
+        "origen": "SCL02",
+        "destino": "SCL06",
+        "esperado": {
+          "algoritmo": "A*",
+          "minutos": 6.526,
+          "pasos": [
+            {
+              "nodo_id": "SCL02",
+              "nombre_zona": "Clasificación"
+            },
+            {
+              "nodo_id": "SCL03",
+              "nombre_zona": "Inspección"
+            },
+            {
+              "nodo_id": "SCL05",
+              "nombre_zona": "Acceso rampa"
+            },
+            {
+              "nodo_id": "SCL06",
+              "nombre_zona": "Zona de carga"
+            }
+          ]
+        },
+        "aviso": null,
+        "fuente": "AGENT.md §6.1 · §7.3"
+      },
+      {
+        "origen": "LIM03",
+        "destino": "LIM06",
+        "esperado": {
+          "algoritmo": "A*",
+          "minutos": 4.286,
+          "pasos": [
+            {
+              "nodo_id": "LIM03",
+              "nombre_zona": "Clasificación llegada"
+            },
+            {
+              "nodo_id": "LIM04",
+              "nombre_zona": "Inspección secundaria"
+            },
+            {
+              "nodo_id": "LIM06",
+              "nombre_zona": "Faja de entrega"
+            }
+          ]
+        },
+        "aviso": null,
+        "fuente": "AGENT.md §6.1 · §7.3"
+      },
+      {
+        "origen": "LIM01",
+        "destino": "LIM06",
+        "esperado": {
+          "algoritmo": "A*",
+          "minutos": 8.62,
+          "pasos": [
+            {
+              "nodo_id": "LIM01",
+              "nombre_zona": "Zona de descarga"
+            },
+            {
+              "nodo_id": "LIM02",
+              "nombre_zona": "Acceso rampa"
+            },
+            {
+              "nodo_id": "LIM03",
+              "nombre_zona": "Clasificación llegada"
+            },
+            {
+              "nodo_id": "LIM04",
+              "nombre_zona": "Inspección secundaria"
+            },
+            {
+              "nodo_id": "LIM06",
+              "nombre_zona": "Faja de entrega"
+            }
+          ]
+        },
+        "aviso": null,
+        "fuente": "AGENT.md §6.1 · §7.3"
+      },
+      {
+        "origen": "SCL02",
+        "destino": "LIM06",
+        "esperado": null,
+        "aviso": "SIN_RUTA_INTERNA",
+        "fuente": "AGENT.md §6.1"
+      }
+    ],
+    "equipajes": [
+      {
+        "equipaje_id": "BAG-000040",
+        "corte_utc": "2026-07-01T17:36:00Z",
+        "consulta_id": "CON-00001",
+        "esperado": {
+          "equipaje_id": "BAG-000040",
+          "vuelo_id": "VUE-0001",
+          "corte_utc": "2026-07-01T17:36:00Z",
+          "ultimo_escaneo": {
+            "evento_id": "EVT-0000226",
+            "tipo_evento": "CHECKIN",
+            "nodo_id": "SCL01",
+            "aeropuerto": "SCL",
+            "fecha_hora_utc": "2026-07-01T17:16:00Z",
+            "tecnologia": "QR"
+          },
+          "historial": [
+            {
+              "evento_id": "EVT-0000226",
+              "tipo_evento": "CHECKIN",
+              "nodo_id": "SCL01",
+              "aeropuerto": "SCL",
+              "fecha_hora_utc": "2026-07-01T17:16:00Z",
+              "tecnologia": "QR"
+            }
+          ],
+          "incidencia": null
+        }
+      },
+      {
+        "equipaje_id": "BAG-007547",
+        "corte_utc": "2026-09-10T03:59:59Z",
+        "consulta_id": null,
+        "esperado": {
+          "equipaje_id": "BAG-007547",
+          "vuelo_id": "VUE-0152",
+          "corte_utc": "2026-09-10T03:59:59Z",
+          "ultimo_escaneo": {
+            "evento_id": "EVT-0044186",
+            "tipo_evento": "CLASIFICACION_DESTINO",
+            "nodo_id": "LIM03",
+            "aeropuerto": "LIM",
+            "fecha_hora_utc": "2026-09-10T02:46:00Z",
+            "tecnologia": "BLE"
+          },
+          "historial": [
+            {
+              "evento_id": "EVT-0044182",
+              "tipo_evento": "CHECKIN",
+              "nodo_id": "SCL01",
+              "aeropuerto": "SCL",
+              "fecha_hora_utc": "2026-09-09T21:36:00Z",
+              "tecnologia": "QR"
+            },
+            {
+              "evento_id": "EVT-0044183",
+              "tipo_evento": "CLASIFICACION_ORIGEN",
+              "nodo_id": "SCL02",
+              "aeropuerto": "SCL",
+              "fecha_hora_utc": "2026-09-09T21:55:36Z",
+              "tecnologia": "BLE"
+            },
+            {
+              "evento_id": "EVT-0044184",
+              "tipo_evento": "CARGA_CONFIRMADA",
+              "nodo_id": "SCL06",
+              "aeropuerto": "SCL",
+              "fecha_hora_utc": "2026-09-09T22:20:00Z",
+              "tecnologia": "QR"
+            },
+            {
+              "evento_id": "EVT-0044185",
+              "tipo_evento": "DESCARGA_CONFIRMADA",
+              "nodo_id": "LIM01",
+              "aeropuerto": "LIM",
+              "fecha_hora_utc": "2026-09-10T02:35:00Z",
+              "tecnologia": "QR"
+            },
+            {
+              "evento_id": "EVT-0044186",
+              "tipo_evento": "CLASIFICACION_DESTINO",
+              "nodo_id": "LIM03",
+              "aeropuerto": "LIM",
+              "fecha_hora_utc": "2026-09-10T02:46:00Z",
+              "tecnologia": "BLE"
+            }
+          ],
+          "incidencia": null
+        }
+      },
+      {
+        "equipaje_id": "BAG-007547",
+        "corte_utc": "2026-09-10T04:00:00Z",
+        "consulta_id": null,
+        "esperado": {
+          "equipaje_id": "BAG-007547",
+          "vuelo_id": "VUE-0152",
+          "corte_utc": "2026-09-10T04:00:00Z",
+          "ultimo_escaneo": {
+            "evento_id": "EVT-0044186",
+            "tipo_evento": "CLASIFICACION_DESTINO",
+            "nodo_id": "LIM03",
+            "aeropuerto": "LIM",
+            "fecha_hora_utc": "2026-09-10T02:46:00Z",
+            "tecnologia": "BLE"
+          },
+          "historial": [
+            {
+              "evento_id": "EVT-0044182",
+              "tipo_evento": "CHECKIN",
+              "nodo_id": "SCL01",
+              "aeropuerto": "SCL",
+              "fecha_hora_utc": "2026-09-09T21:36:00Z",
+              "tecnologia": "QR"
+            },
+            {
+              "evento_id": "EVT-0044183",
+              "tipo_evento": "CLASIFICACION_ORIGEN",
+              "nodo_id": "SCL02",
+              "aeropuerto": "SCL",
+              "fecha_hora_utc": "2026-09-09T21:55:36Z",
+              "tecnologia": "BLE"
+            },
+            {
+              "evento_id": "EVT-0044184",
+              "tipo_evento": "CARGA_CONFIRMADA",
+              "nodo_id": "SCL06",
+              "aeropuerto": "SCL",
+              "fecha_hora_utc": "2026-09-09T22:20:00Z",
+              "tecnologia": "QR"
+            },
+            {
+              "evento_id": "EVT-0044185",
+              "tipo_evento": "DESCARGA_CONFIRMADA",
+              "nodo_id": "LIM01",
+              "aeropuerto": "LIM",
+              "fecha_hora_utc": "2026-09-10T02:35:00Z",
+              "tecnologia": "QR"
+            },
+            {
+              "evento_id": "EVT-0044186",
+              "tipo_evento": "CLASIFICACION_DESTINO",
+              "nodo_id": "LIM03",
+              "aeropuerto": "LIM",
+              "fecha_hora_utc": "2026-09-10T02:46:00Z",
+              "tecnologia": "BLE"
+            }
+          ],
+          "incidencia": {
+            "incidencia_id": "INC-00251",
+            "tipo_incidencia": "NO_ENTREGADO_EN_PLAZO",
+            "estado_incidencia": "EN_INVESTIGACION",
+            "fecha_reporte_utc": "2026-09-10T04:00:00Z"
+          }
+        }
+      },
+      {
+        "equipaje_id": "BAG-007547",
+        "corte_utc": "2026-09-10T05:51:59Z",
+        "consulta_id": null,
+        "esperado": {
+          "equipaje_id": "BAG-007547",
+          "vuelo_id": "VUE-0152",
+          "corte_utc": "2026-09-10T05:51:59Z",
+          "ultimo_escaneo": {
+            "evento_id": "EVT-0044186",
+            "tipo_evento": "CLASIFICACION_DESTINO",
+            "nodo_id": "LIM03",
+            "aeropuerto": "LIM",
+            "fecha_hora_utc": "2026-09-10T02:46:00Z",
+            "tecnologia": "BLE"
+          },
+          "historial": [
+            {
+              "evento_id": "EVT-0044182",
+              "tipo_evento": "CHECKIN",
+              "nodo_id": "SCL01",
+              "aeropuerto": "SCL",
+              "fecha_hora_utc": "2026-09-09T21:36:00Z",
+              "tecnologia": "QR"
+            },
+            {
+              "evento_id": "EVT-0044183",
+              "tipo_evento": "CLASIFICACION_ORIGEN",
+              "nodo_id": "SCL02",
+              "aeropuerto": "SCL",
+              "fecha_hora_utc": "2026-09-09T21:55:36Z",
+              "tecnologia": "BLE"
+            },
+            {
+              "evento_id": "EVT-0044184",
+              "tipo_evento": "CARGA_CONFIRMADA",
+              "nodo_id": "SCL06",
+              "aeropuerto": "SCL",
+              "fecha_hora_utc": "2026-09-09T22:20:00Z",
+              "tecnologia": "QR"
+            },
+            {
+              "evento_id": "EVT-0044185",
+              "tipo_evento": "DESCARGA_CONFIRMADA",
+              "nodo_id": "LIM01",
+              "aeropuerto": "LIM",
+              "fecha_hora_utc": "2026-09-10T02:35:00Z",
+              "tecnologia": "QR"
+            },
+            {
+              "evento_id": "EVT-0044186",
+              "tipo_evento": "CLASIFICACION_DESTINO",
+              "nodo_id": "LIM03",
+              "aeropuerto": "LIM",
+              "fecha_hora_utc": "2026-09-10T02:46:00Z",
+              "tecnologia": "BLE"
+            }
+          ],
+          "incidencia": {
+            "incidencia_id": "INC-00251",
+            "tipo_incidencia": "NO_ENTREGADO_EN_PLAZO",
+            "estado_incidencia": "EN_INVESTIGACION",
+            "fecha_reporte_utc": "2026-09-10T04:00:00Z"
+          }
+        }
+      },
+      {
+        "equipaje_id": "BAG-007547",
+        "corte_utc": "2026-09-10T05:52:00Z",
+        "consulta_id": null,
+        "esperado": {
+          "equipaje_id": "BAG-007547",
+          "vuelo_id": "VUE-0152",
+          "corte_utc": "2026-09-10T05:52:00Z",
+          "ultimo_escaneo": {
+            "evento_id": "EVT-0044187",
+            "tipo_evento": "INGRESO_FAJA",
+            "nodo_id": "LIM06",
+            "aeropuerto": "LIM",
+            "fecha_hora_utc": "2026-09-10T05:52:00Z",
+            "tecnologia": "QR"
+          },
+          "historial": [
+            {
+              "evento_id": "EVT-0044182",
+              "tipo_evento": "CHECKIN",
+              "nodo_id": "SCL01",
+              "aeropuerto": "SCL",
+              "fecha_hora_utc": "2026-09-09T21:36:00Z",
+              "tecnologia": "QR"
+            },
+            {
+              "evento_id": "EVT-0044183",
+              "tipo_evento": "CLASIFICACION_ORIGEN",
+              "nodo_id": "SCL02",
+              "aeropuerto": "SCL",
+              "fecha_hora_utc": "2026-09-09T21:55:36Z",
+              "tecnologia": "BLE"
+            },
+            {
+              "evento_id": "EVT-0044184",
+              "tipo_evento": "CARGA_CONFIRMADA",
+              "nodo_id": "SCL06",
+              "aeropuerto": "SCL",
+              "fecha_hora_utc": "2026-09-09T22:20:00Z",
+              "tecnologia": "QR"
+            },
+            {
+              "evento_id": "EVT-0044185",
+              "tipo_evento": "DESCARGA_CONFIRMADA",
+              "nodo_id": "LIM01",
+              "aeropuerto": "LIM",
+              "fecha_hora_utc": "2026-09-10T02:35:00Z",
+              "tecnologia": "QR"
+            },
+            {
+              "evento_id": "EVT-0044186",
+              "tipo_evento": "CLASIFICACION_DESTINO",
+              "nodo_id": "LIM03",
+              "aeropuerto": "LIM",
+              "fecha_hora_utc": "2026-09-10T02:46:00Z",
+              "tecnologia": "BLE"
+            },
+            {
+              "evento_id": "EVT-0044187",
+              "tipo_evento": "INGRESO_FAJA",
+              "nodo_id": "LIM06",
+              "aeropuerto": "LIM",
+              "fecha_hora_utc": "2026-09-10T05:52:00Z",
+              "tecnologia": "QR"
+            }
+          ],
+          "incidencia": {
+            "incidencia_id": "INC-00251",
+            "tipo_incidencia": "NO_ENTREGADO_EN_PLAZO",
+            "estado_incidencia": "RESUELTA",
+            "fecha_reporte_utc": "2026-09-10T04:00:00Z"
+          }
+        }
+      },
+      {
+        "equipaje_id": "BAG-007547",
+        "corte_utc": "2026-09-10T05:52:01Z",
+        "consulta_id": null,
+        "esperado": {
+          "equipaje_id": "BAG-007547",
+          "vuelo_id": "VUE-0152",
+          "corte_utc": "2026-09-10T05:52:01Z",
+          "ultimo_escaneo": {
+            "evento_id": "EVT-0044187",
+            "tipo_evento": "INGRESO_FAJA",
+            "nodo_id": "LIM06",
+            "aeropuerto": "LIM",
+            "fecha_hora_utc": "2026-09-10T05:52:00Z",
+            "tecnologia": "QR"
+          },
+          "historial": [
+            {
+              "evento_id": "EVT-0044182",
+              "tipo_evento": "CHECKIN",
+              "nodo_id": "SCL01",
+              "aeropuerto": "SCL",
+              "fecha_hora_utc": "2026-09-09T21:36:00Z",
+              "tecnologia": "QR"
+            },
+            {
+              "evento_id": "EVT-0044183",
+              "tipo_evento": "CLASIFICACION_ORIGEN",
+              "nodo_id": "SCL02",
+              "aeropuerto": "SCL",
+              "fecha_hora_utc": "2026-09-09T21:55:36Z",
+              "tecnologia": "BLE"
+            },
+            {
+              "evento_id": "EVT-0044184",
+              "tipo_evento": "CARGA_CONFIRMADA",
+              "nodo_id": "SCL06",
+              "aeropuerto": "SCL",
+              "fecha_hora_utc": "2026-09-09T22:20:00Z",
+              "tecnologia": "QR"
+            },
+            {
+              "evento_id": "EVT-0044185",
+              "tipo_evento": "DESCARGA_CONFIRMADA",
+              "nodo_id": "LIM01",
+              "aeropuerto": "LIM",
+              "fecha_hora_utc": "2026-09-10T02:35:00Z",
+              "tecnologia": "QR"
+            },
+            {
+              "evento_id": "EVT-0044186",
+              "tipo_evento": "CLASIFICACION_DESTINO",
+              "nodo_id": "LIM03",
+              "aeropuerto": "LIM",
+              "fecha_hora_utc": "2026-09-10T02:46:00Z",
+              "tecnologia": "BLE"
+            },
+            {
+              "evento_id": "EVT-0044187",
+              "tipo_evento": "INGRESO_FAJA",
+              "nodo_id": "LIM06",
+              "aeropuerto": "LIM",
+              "fecha_hora_utc": "2026-09-10T05:52:00Z",
+              "tecnologia": "QR"
+            }
+          ],
+          "incidencia": {
+            "incidencia_id": "INC-00251",
+            "tipo_incidencia": "NO_ENTREGADO_EN_PLAZO",
+            "estado_incidencia": "RESUELTA",
+            "fecha_reporte_utc": "2026-09-10T04:00:00Z"
+          }
+        }
+      }
+    ]
+  },
+  "ilustrativos": [
+    {
+      "id": "simulacion.avanzar",
+      "referencia": "AGENT.md §5.5",
+      "etiqueta": "EJEMPLO_ILUSTRATIVO",
+      "observado": false,
+      "marcador": "SIM-PILOTO-2026",
+      "motivo": "Cifras del escenario de demostración; ningún CSV allowlisteado registra ejecuciones del simulador.",
+      "valores": {
+        "simulacion_id": "SIM-PILOTO-2026",
+        "paso": 12,
+        "reloj_utc": "2026-07-02T00:40:00Z",
+        "estado": "EN_CURSO",
+        "eventos_generados": 47,
+        "proximo_paso_utc": "2026-07-02T00:45:00Z"
+      }
+    },
+    {
+      "id": "rampa.alerta.riesgo",
+      "referencia": "AGENT.md §5.4",
+      "etiqueta": "EJEMPLO_ILUSTRATIVO",
+      "observado": false,
+      "marcador": "-0.4127",
+      "motivo": "Variante con puntaje SVM válido; el puntaje es de lote (puntaje_riesgo) y no existe en los CSV allowlisteados.",
+      "valores": {
+        "disponible": true,
+        "puntaje": -0.4127,
+        "umbral": -0.2381,
+        "supera_umbral": false,
+        "modelo": "SVM-RBF-C0.1",
+        "corte_utc": "2026-09-02T10:30:00Z"
+      }
+    },
+    {
+      "id": "sobre.meta",
+      "referencia": "AGENT.md §4.1",
+      "etiqueta": "EJEMPLO_ILUSTRATIVO",
+      "observado": false,
+      "marcador": "7c1e5b8a-3f2d-4b0a-9d11-2a1f0c6e8b41",
+      "motivo": "traza_id y generado_en se generan por petición; no son datos históricos de ningún CSV.",
+      "valores": {
+        "traza_id": "7c1e5b8a-3f2d-4b0a-9d11-2a1f0c6e8b41",
+        "generado_en": "2026-07-01T17:36:02Z",
+        "api": "v1",
+        "origen": "postgres",
+        "version_datos": "semilla-2026-11-18"
+      }
+    }
+  ]
+}

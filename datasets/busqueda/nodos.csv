@@ -1,0 +1,15 @@
+﻿nodo_id,aeropuerto,nombre_zona,x_m,y_m
+SCL01,SCL,Recepción,0,50
+SCL02,SCL,Clasificación,100,50
+SCL03,SCL,Inspección,180,10
+SCL04,SCL,Almacén temporal,180,100
+SCL05,SCL,Acceso rampa,280,50
+SCL06,SCL,Zona de carga,380,20
+SCL07,SCL,Control operativo,380,110
+LIM01,LIM,Zona de descarga,0,50
+LIM02,LIM,Acceso rampa,100,50
+LIM03,LIM,Clasificación llegada,200,50
+LIM04,LIM,Inspección secundaria,280,10
+LIM05,LIM,Almacén temporal,280,100
+LIM06,LIM,Faja de entrega,380,50
+LIM07,LIM,Control operativo,180,140

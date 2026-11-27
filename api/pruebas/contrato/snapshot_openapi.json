@@ -1,0 +1,3741 @@
+{
+  "components": {
+    "schemas": {
+      "AlertaDetalle": {
+        "additionalProperties": false,
+        "description": "``datos`` de ``GET /api/v1/rampa/alertas/{id}`` (§5.4, §9, S3).\n\nLas diez claves de ``AlertaResumen`` más ``ruta``, ``riesgo``,\n``confirmacion_requerida``, ``motivo`` y ``antiguedad_min``, en ese orden:\nlas trece claves previas conservan nombre, orden y valor, y las dos nuevas\nse publican al final (``motivo`` explica la alerta en lenguaje operativo y\n``antiguedad_min`` informa su antigüedad al corte de la petición).\n``riesgo`` es interno y orientativo:\n``supera_umbral`` informa, no decide; la revisión la ordena el operador\n(§6.1). ``riesgo`` se declara opcional porque §8 le entrega a\n``presentador`` el detalle **sin** esa clave; el ``operador`` la recibe\nsiempre y la ruta la publica omitiéndola o no mediante\n``response_model_exclude_unset``. La unión discriminada por ``disponible``\ncierra la forma en el OpenAPI publicado.",
+        "properties": {
+          "aeropuerto": {
+            "enum": [
+              "SCL",
+              "LIM"
+            ],
+            "title": "Aeropuerto",
+            "type": "string"
+          },
+          "alerta_id": {
+            "title": "Alerta Id",
+            "type": "string"
+          },
+          "antiguedad_min": {
+            "description": "Minutos completos entre `fecha_alerta_utc` y el corte efectivo de la petición; nunca negativos (una alerta recién emitida vale 0).",
+            "minimum": 0.0,
+            "title": "Antiguedad Min",
+            "type": "integer"
+          },
+          "confirmacion_requerida": {
+            "title": "Confirmacion Requerida",
+            "type": "boolean"
+          },
+          "equipaje_id": {
+            "title": "Equipaje Id",
+            "type": "string"
+          },
+          "estado_alerta": {
+            "enum": [
+              "PENDIENTE_REVISION",
+              "EN_REVISION",
+              "CONFIRMADA",
+              "RECHAZADA"
+            ],
+            "title": "Estado Alerta",
+            "type": "string"
+          },
+          "fecha_alerta_utc": {
+            "title": "Fecha Alerta Utc",
+            "type": "string"
+          },
+          "motivo": {
+            "$ref": "#/components/schemas/MotivoAlerta"
+          },
+          "nodo_objetivo": {
+            "title": "Nodo Objetivo",
+            "type": "string"
+          },
+          "prioridad": {
+            "enum": [
+              "ALTA",
+              "MEDIA"
+            ],
+            "title": "Prioridad",
+            "type": "string"
+          },
+          "riesgo": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "false": "#/components/schemas/RiesgoNoDisponibleAlerta",
+                    "true": "#/components/schemas/RiesgoDisponibleAlerta"
+                  },
+                  "propertyName": "disponible"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/RiesgoNoDisponibleAlerta"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RiesgoDisponibleAlerta"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Riesgo"
+          },
+          "ruta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RutaAlerta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tipo_alerta": {
+            "enum": [
+              "CARGA_SIN_ESCANEO",
+              "ENTREGA_NO_CONFIRMADA"
+            ],
+            "title": "Tipo Alerta",
+            "type": "string"
+          },
+          "ultimo_nodo_confirmado": {
+            "title": "Ultimo Nodo Confirmado",
+            "type": "string"
+          },
+          "vuelo_id": {
+            "title": "Vuelo Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alerta_id",
+          "aeropuerto",
+          "tipo_alerta",
+          "prioridad",
+          "estado_alerta",
+          "fecha_alerta_utc",
+          "equipaje_id",
+          "vuelo_id",
+          "ultimo_nodo_confirmado",
+          "nodo_objetivo",
+          "ruta",
+          "confirmacion_requerida",
+          "motivo",
+          "antiguedad_min"
+        ],
+        "title": "AlertaDetalle",
+        "type": "object"
+      },
+      "AlertaResumen": {
+        "additionalProperties": false,
+        "description": "Item de ``GET /api/v1/rampa/alertas`` (§5.3, §9).\n\nLas diez claves del listado, en el orden del contrato. ``nodo_objetivo`` es\ndestino de verificación, no ubicación de la maleta (§2).",
+        "properties": {
+          "aeropuerto": {
+            "enum": [
+              "SCL",
+              "LIM"
+            ],
+            "title": "Aeropuerto",
+            "type": "string"
+          },
+          "alerta_id": {
+            "title": "Alerta Id",
+            "type": "string"
+          },
+          "equipaje_id": {
+            "title": "Equipaje Id",
+            "type": "string"
+          },
+          "estado_alerta": {
+            "enum": [
+              "PENDIENTE_REVISION",
+              "EN_REVISION",
+              "CONFIRMADA",
+              "RECHAZADA"
+            ],
+            "title": "Estado Alerta",
+            "type": "string"
+          },
+          "fecha_alerta_utc": {
+            "title": "Fecha Alerta Utc",
+            "type": "string"
+          },
+          "nodo_objetivo": {
+            "title": "Nodo Objetivo",
+            "type": "string"
+          },
+          "prioridad": {
+            "enum": [
+              "ALTA",
+              "MEDIA"
+            ],
+            "title": "Prioridad",
+            "type": "string"
+          },
+          "tipo_alerta": {
+            "enum": [
+              "CARGA_SIN_ESCANEO",
+              "ENTREGA_NO_CONFIRMADA"
+            ],
+            "title": "Tipo Alerta",
+            "type": "string"
+          },
+          "ultimo_nodo_confirmado": {
+            "title": "Ultimo Nodo Confirmado",
+            "type": "string"
+          },
+          "vuelo_id": {
+            "title": "Vuelo Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alerta_id",
+          "aeropuerto",
+          "tipo_alerta",
+          "prioridad",
+          "estado_alerta",
+          "fecha_alerta_utc",
+          "equipaje_id",
+          "vuelo_id",
+          "ultimo_nodo_confirmado",
+          "nodo_objetivo"
+        ],
+        "title": "AlertaResumen",
+        "type": "object"
+      },
+      "AristaCerrada": {
+        "additionalProperties": false,
+        "description": "Un arco dirigido suprimido por el what-if de cierre (§6.1).\n\n``aristas_cerradas`` publica el cierre **efectivo**: los arcos nombrados en\nla petición más los incidentes de cada ``cerrar_nodo``, ordenados y sin\nduplicados. El what-if no persiste nada (``app.servicios.cierre``).",
+        "properties": {
+          "nodo_destino": {
+            "title": "Nodo Destino",
+            "type": "string"
+          },
+          "nodo_origen": {
+            "title": "Nodo Origen",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nodo_origen",
+          "nodo_destino"
+        ],
+        "title": "AristaCerrada",
+        "type": "object"
+      },
+      "AvanceSimulacion": {
+        "additionalProperties": false,
+        "description": "``datos`` de ``POST /api/v1/simulacion/avanzar`` (§5.5).\n\nLos ocho campos del contrato, en su orden. ``eventos_generados`` y\n``alertas_generadas`` son **conteos de visibilidad** del intervalo\n``(reloj_anterior, reloj_nuevo]``, no filas creadas por el simulador: el\nhistórico ya está cargado (`api/datos/SIMULACION.md`, §5). ``idempotente``\nlo fija la función SQL: ``false`` en la ejecución y ``true`` al repetir la\nclave o al llamar a una simulación ``TERMINAL``.",
+        "properties": {
+          "alertas_generadas": {
+            "title": "Alertas Generadas",
+            "type": "integer"
+          },
+          "estado": {
+            "enum": [
+              "EN_CURSO",
+              "TERMINAL"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "eventos_generados": {
+            "title": "Eventos Generados",
+            "type": "integer"
+          },
+          "idempotente": {
+            "title": "Idempotente",
+            "type": "boolean"
+          },
+          "paso": {
+            "title": "Paso",
+            "type": "integer"
+          },
+          "proximo_paso_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proximo Paso Utc"
+          },
+          "reloj_utc": {
+            "title": "Reloj Utc",
+            "type": "string"
+          },
+          "simulacion_id": {
+            "title": "Simulacion Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "simulacion_id",
+          "paso",
+          "reloj_utc",
+          "estado",
+          "idempotente",
+          "eventos_generados",
+          "alertas_generadas",
+          "proximo_paso_utc"
+        ],
+        "title": "AvanceSimulacion",
+        "type": "object"
+      },
+      "Aviso": {
+        "additionalProperties": false,
+        "description": "Elemento de ``avisos``: siempre presente, ``[]`` cuando no hay nada (§4.2).",
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "mensaje": {
+            "title": "Mensaje",
+            "type": "string"
+          },
+          "nivel": {
+            "enum": [
+              "info",
+              "atencion"
+            ],
+            "title": "Nivel",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "nivel",
+          "mensaje"
+        ],
+        "title": "Aviso",
+        "type": "object"
+      },
+      "CodigoError": {
+        "description": "Catálogo cerrado de ``error.codigo`` (§4.3).\n\nUn código fuera de esta lista no se publica: el sobre de error solo admite\nestos ocho valores.",
+        "enum": [
+          "PETICION_INVALIDA",
+          "NO_AUTENTICADO",
+          "SIN_PERMISO",
+          "NO_ENCONTRADO",
+          "CONFLICTO_IDEMPOTENCIA",
+          "LIMITE_EXCEDIDO",
+          "DEPENDENCIA_NO_DISPONIBLE",
+          "ERROR_INTERNO"
+        ],
+        "title": "CodigoError",
+        "type": "string"
+      },
+      "ConsultaCopiloto": {
+        "additionalProperties": false,
+        "description": "``datos`` de ``POST /api/v1/copiloto/consultas`` (§5.2).\n\nLos siete campos en el orden del contrato. ``consulta_id`` es obligatorio y\n``idempotente`` lo fija el almacén (``false`` en la ejecución y ``true`` al\nrepetir la clave, §4.2).",
+        "properties": {
+          "consulta_id": {
+            "title": "Consulta Id",
+            "type": "string"
+          },
+          "corte_utc": {
+            "title": "Corte Utc",
+            "type": "string"
+          },
+          "idempotente": {
+            "title": "Idempotente",
+            "type": "boolean"
+          },
+          "intencion": {
+            "enum": [
+              "ESTADO",
+              "PROCEDIMIENTO",
+              "MIXTA",
+              "ACLARACION",
+              "FUERA_DE_ALCANCE"
+            ],
+            "title": "Intencion",
+            "type": "string"
+          },
+          "modo": {
+            "enum": [
+              "ESTRUCTURADO",
+              "RESPALDO_ESTRUCTURADO",
+              "CLASIFICADOR_EXTERNO"
+            ],
+            "title": "Modo",
+            "type": "string"
+          },
+          "requiere_humano": {
+            "title": "Requiere Humano",
+            "type": "boolean"
+          },
+          "segmentos": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentoConsulta"
+            },
+            "title": "Segmentos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "consulta_id",
+          "intencion",
+          "corte_utc",
+          "requiere_humano",
+          "segmentos",
+          "modo",
+          "idempotente"
+        ],
+        "title": "ConsultaCopiloto",
+        "type": "object"
+      },
+      "DecisionEjecutada": {
+        "additionalProperties": false,
+        "description": "``datos`` del ``POST``: el registro más el indicador de §4.2.\n\n``idempotente`` es ``false`` la primera vez y ``true`` cuando la petición\nrepitió su ``Idempotency-Key`` con el mismo cuerpo y no volvió a escribir.",
+        "properties": {
+          "aeropuerto": {
+            "enum": [
+              "SCL",
+              "LIM"
+            ],
+            "title": "Aeropuerto",
+            "type": "string"
+          },
+          "alerta_id": {
+            "title": "Alerta Id",
+            "type": "string"
+          },
+          "decidido_en": {
+            "description": "Instante del servidor, ISO-8601 UTC con `Z` y segundos.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Decidido En",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "CONFIRMADA",
+              "RECHAZADA",
+              "ESCALADA"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "decision_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "idempotente": {
+            "title": "Idempotente",
+            "type": "boolean"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          },
+          "riesgo_mostrado": {
+            "title": "Riesgo Mostrado",
+            "type": "boolean"
+          },
+          "riesgo_puntaje": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Riesgo Puntaje"
+          },
+          "ruta_minutos": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ruta Minutos"
+          },
+          "ruta_pasos": {
+            "items": {
+              "$ref": "#/components/schemas/PasoRuta"
+            },
+            "title": "Ruta Pasos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "decision_id",
+          "alerta_id",
+          "decision",
+          "aeropuerto",
+          "decidido_en",
+          "motivo",
+          "ruta_minutos",
+          "ruta_pasos",
+          "riesgo_mostrado",
+          "riesgo_puntaje",
+          "idempotente"
+        ],
+        "title": "DecisionEjecutada",
+        "type": "object"
+      },
+      "DecisionRegistrada": {
+        "additionalProperties": false,
+        "description": "``datos`` de ``GET /api/v1/rampa/alertas/{id}/decision`` (``011``).\n\nLos nombres son los de la tabla de auditoría (§4.2): el registro guarda lo\nque el operador **vio** al decidir, no una vista recalculada. ``ruta_pasos``\nes el snapshot de la ruta A* (§6.1) y ``riesgo_puntaje`` solo viaja cuando\n``riesgo_mostrado`` es cierto (§5.4).",
+        "properties": {
+          "aeropuerto": {
+            "enum": [
+              "SCL",
+              "LIM"
+            ],
+            "title": "Aeropuerto",
+            "type": "string"
+          },
+          "alerta_id": {
+            "title": "Alerta Id",
+            "type": "string"
+          },
+          "decidido_en": {
+            "description": "Instante del servidor, ISO-8601 UTC con `Z` y segundos.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Decidido En",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "CONFIRMADA",
+              "RECHAZADA",
+              "ESCALADA"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "decision_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          },
+          "riesgo_mostrado": {
+            "title": "Riesgo Mostrado",
+            "type": "boolean"
+          },
+          "riesgo_puntaje": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Riesgo Puntaje"
+          },
+          "ruta_minutos": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ruta Minutos"
+          },
+          "ruta_pasos": {
+            "items": {
+              "$ref": "#/components/schemas/PasoRuta"
+            },
+            "title": "Ruta Pasos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "decision_id",
+          "alerta_id",
+          "decision",
+          "aeropuerto",
+          "decidido_en",
+          "motivo",
+          "ruta_minutos",
+          "ruta_pasos",
+          "riesgo_mostrado",
+          "riesgo_puntaje"
+        ],
+        "title": "DecisionRegistrada",
+        "type": "object"
+      },
+      "ErrorApi": {
+        "additionalProperties": false,
+        "description": "Cuerpo de ``error`` cuando ``ok`` es ``false`` (§4.3).\n\n``detalle`` solo lleva datos del contrato (campo y valor rechazados, lista\nde campos inválidos). Nunca trazas de Python, SQL ni nombres de tabla.",
+        "properties": {
+          "codigo": {
+            "$ref": "#/components/schemas/CodigoError"
+          },
+          "detalle": {
+            "additionalProperties": true,
+            "title": "Detalle",
+            "type": "object"
+          },
+          "mensaje": {
+            "title": "Mensaje",
+            "type": "string"
+          },
+          "traza_id": {
+            "title": "Traza Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "mensaje",
+          "detalle",
+          "traza_id"
+        ],
+        "title": "ErrorApi",
+        "type": "object"
+      },
+      "EscaneoEstado": {
+        "additionalProperties": false,
+        "description": "Un escaneo del contrato: ``ultimo_escaneo`` y cada elemento de ``historial``.\n\nLos seis campos son los de §4.1/§9 en el orden del contrato. ``resultado_lectura``\nno se publica: la ruta solo informa lecturas ``CONFIRMADO`` (§5.1).",
+        "properties": {
+          "aeropuerto": {
+            "enum": [
+              "SCL",
+              "LIM"
+            ],
+            "title": "Aeropuerto",
+            "type": "string"
+          },
+          "evento_id": {
+            "title": "Evento Id",
+            "type": "string"
+          },
+          "fecha_hora_utc": {
+            "title": "Fecha Hora Utc",
+            "type": "string"
+          },
+          "nodo_id": {
+            "title": "Nodo Id",
+            "type": "string"
+          },
+          "tecnologia": {
+            "enum": [
+              "QR",
+              "BLE"
+            ],
+            "title": "Tecnologia",
+            "type": "string"
+          },
+          "tipo_evento": {
+            "enum": [
+              "CHECKIN",
+              "CLASIFICACION_ORIGEN",
+              "CARGA_CONFIRMADA",
+              "DESCARGA_CONFIRMADA",
+              "CLASIFICACION_DESTINO",
+              "INGRESO_FAJA"
+            ],
+            "title": "Tipo Evento",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evento_id",
+          "tipo_evento",
+          "nodo_id",
+          "aeropuerto",
+          "fecha_hora_utc",
+          "tecnologia"
+        ],
+        "title": "EscaneoEstado",
+        "type": "object"
+      },
+      "EstadoEquipaje": {
+        "additionalProperties": false,
+        "description": "``datos`` de ``GET /api/v1/equipajes/{codigo}/estado`` (§4.1, §5.1, §9).\n\nEs el tipo que la ruta declara en el sobre (``Sobre[EstadoEquipaje]``,\n§4.4): ``ultimo_escaneo`` es el mismo evento que el último del ``historial``\ny la ausencia de escaneo al corte no se publica como pérdida.",
+        "properties": {
+          "corte_utc": {
+            "title": "Corte Utc",
+            "type": "string"
+          },
+          "equipaje_id": {
+            "title": "Equipaje Id",
+            "type": "string"
+          },
+          "historial": {
+            "items": {
+              "$ref": "#/components/schemas/EscaneoEstado"
+            },
+            "title": "Historial",
+            "type": "array"
+          },
+          "incidencia": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidenciaEstado"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ultimo_escaneo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EscaneoEstado"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vuelo_id": {
+            "title": "Vuelo Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "equipaje_id",
+          "vuelo_id",
+          "corte_utc",
+          "ultimo_escaneo",
+          "historial",
+          "incidencia"
+        ],
+        "title": "EstadoEquipaje",
+        "type": "object"
+      },
+      "EstadoSalud": {
+        "additionalProperties": false,
+        "description": "``datos`` de ``GET /api/v1/salud``.\n\nEl healthcheck no lee el almacén: informa que el proceso responde y la\nversión publicada del servicio. ``meta.origen`` es ``servicio`` y\n``meta.version_datos`` es ``no_aplica`` porque no hay datos que versionar.",
+        "properties": {
+          "estado": {
+            "const": "ok",
+            "title": "Estado",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "estado",
+          "version"
+        ],
+        "title": "EstadoSalud",
+        "type": "object"
+      },
+      "EvaluacionRuta": {
+        "additionalProperties": false,
+        "description": "``datos`` de ``GET /api/v1/rampa/ruta`` (what-if de cierre, §6.1).\n\nEl resultado de ``app.servicios.cierre.evaluar_cierre`` sin su diagnóstico\ninterno: la ruta vigente, la ruta con el cierre aplicado, el delta en\nminutos, el aviso de §6.1 (``SIN_RUTA_INTERNA`` cuando no queda ruta), una\nexplicación segura y los cierres efectivos. ``ruta_antes``/``ruta_despues``\nusan la forma ya commiteada de ``RutaAlerta`` y sus ``pasos``; ``aviso`` y\n``explicacion`` nunca afirman pérdida ni un cierre real.",
+        "properties": {
+          "aristas_cerradas": {
+            "items": {
+              "$ref": "#/components/schemas/AristaCerrada"
+            },
+            "title": "Aristas Cerradas",
+            "type": "array"
+          },
+          "aviso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso"
+          },
+          "delta_minutos": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Minutos"
+          },
+          "destino": {
+            "title": "Destino",
+            "type": "string"
+          },
+          "explicacion": {
+            "title": "Explicacion",
+            "type": "string"
+          },
+          "nodos_cerrados": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Nodos Cerrados",
+            "type": "array"
+          },
+          "origen": {
+            "title": "Origen",
+            "type": "string"
+          },
+          "ruta_antes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RutaAlerta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ruta_despues": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RutaAlerta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "origen",
+          "destino",
+          "ruta_antes",
+          "ruta_despues",
+          "delta_minutos",
+          "aviso",
+          "explicacion",
+          "aristas_cerradas",
+          "nodos_cerrados"
+        ],
+        "title": "EvaluacionRuta",
+        "type": "object"
+      },
+      "FuenteConsulta": {
+        "additionalProperties": false,
+        "description": "``segmentos[].fuente`` de §5.2: escaneo o documento, nunca ambos.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "referencia": {
+            "title": "Referencia",
+            "type": "string"
+          },
+          "tipo": {
+            "enum": [
+              "ESCANEO",
+              "DOCUMENTO"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "tipo",
+          "id",
+          "referencia",
+          "url"
+        ],
+        "title": "FuenteConsulta",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "IncidenciaEstado": {
+        "additionalProperties": false,
+        "description": "``incidencia`` del contrato, derivada al corte (§5.1, §9).\n\nNo lleva ``fecha_resolucion_utc`` ni ``ultimo_nodo_confirmado``: el estado\nse publica ya derivado por ``public.incidencia_visible`` y la fecha privada\nde resolución no forma parte del contrato.",
+        "properties": {
+          "estado_incidencia": {
+            "enum": [
+              "EN_INVESTIGACION",
+              "RESUELTA"
+            ],
+            "title": "Estado Incidencia",
+            "type": "string"
+          },
+          "fecha_reporte_utc": {
+            "title": "Fecha Reporte Utc",
+            "type": "string"
+          },
+          "incidencia_id": {
+            "title": "Incidencia Id",
+            "type": "string"
+          },
+          "tipo_incidencia": {
+            "const": "NO_ENTREGADO_EN_PLAZO",
+            "title": "Tipo Incidencia",
+            "type": "string"
+          }
+        },
+        "required": [
+          "incidencia_id",
+          "tipo_incidencia",
+          "estado_incidencia",
+          "fecha_reporte_utc"
+        ],
+        "title": "IncidenciaEstado",
+        "type": "object"
+      },
+      "Lista_AlertaResumen_": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AlertaResumen"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "siguiente_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siguiente Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "siguiente_cursor"
+        ],
+        "title": "Lista[AlertaResumen]",
+        "type": "object"
+      },
+      "Meta": {
+        "additionalProperties": false,
+        "description": "``meta`` con exactamente las siete claves y el orden de §4.1.",
+        "properties": {
+          "api": {
+            "const": "v1",
+            "title": "Api",
+            "type": "string"
+          },
+          "corte_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corte Utc"
+          },
+          "generado_en": {
+            "title": "Generado En",
+            "type": "string"
+          },
+          "origen": {
+            "enum": [
+              "postgres",
+              "semilla",
+              "servicio"
+            ],
+            "title": "Origen",
+            "type": "string"
+          },
+          "recurso": {
+            "title": "Recurso",
+            "type": "string"
+          },
+          "traza_id": {
+            "title": "Traza Id",
+            "type": "string"
+          },
+          "version_datos": {
+            "title": "Version Datos",
+            "type": "string"
+          }
+        },
+        "required": [
+          "traza_id",
+          "api",
+          "recurso",
+          "generado_en",
+          "corte_utc",
+          "origen",
+          "version_datos"
+        ],
+        "title": "Meta",
+        "type": "object"
+      },
+      "MetricasModelo": {
+        "additionalProperties": false,
+        "description": "``datos`` de ``GET /api/v1/modelo/metricas`` (``T25``).\n\nEs la auditoría del **último lote publicado**, no una vista recalculada: el\nservicio no entrena ni infiere. ``f2_validacion`` y ``ap_validacion`` son\nlas métricas medidas en validación por el cuaderno predictivo;\n``puntajes_legibles`` informa si hoy existe algún puntaje legible por la\nruta del detalle, sin publicar ningún puntaje.",
+        "properties": {
+          "ap_validacion": {
+            "title": "Ap Validacion",
+            "type": "number"
+          },
+          "calculado_en": {
+            "description": "Instante del servidor, ISO-8601 UTC con `Z` y segundos.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Calculado En",
+            "type": "string"
+          },
+          "evidencias_registradas": {
+            "minimum": 0.0,
+            "title": "Evidencias Registradas",
+            "type": "integer"
+          },
+          "f2_validacion": {
+            "title": "F2 Validacion",
+            "type": "number"
+          },
+          "filas_entrenamiento": {
+            "minimum": 1.0,
+            "title": "Filas Entrenamiento",
+            "type": "integer"
+          },
+          "filas_prueba": {
+            "minimum": 1.0,
+            "title": "Filas Prueba",
+            "type": "integer"
+          },
+          "filas_validacion": {
+            "minimum": 1.0,
+            "title": "Filas Validacion",
+            "type": "integer"
+          },
+          "modelo": {
+            "const": "SVM-RBF-C0.1",
+            "title": "Modelo",
+            "type": "string"
+          },
+          "particion": {
+            "const": "prueba",
+            "title": "Particion",
+            "type": "string"
+          },
+          "puntajes_legibles": {
+            "title": "Puntajes Legibles",
+            "type": "boolean"
+          },
+          "puntajes_publicados": {
+            "minimum": 0.0,
+            "title": "Puntajes Publicados",
+            "type": "integer"
+          },
+          "umbral": {
+            "title": "Umbral",
+            "type": "number"
+          },
+          "version_modelo": {
+            "pattern": "^[0-9A-Za-z][0-9A-Za-z._-]{0,31}$",
+            "title": "Version Modelo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "modelo",
+          "version_modelo",
+          "umbral",
+          "particion",
+          "filas_entrenamiento",
+          "filas_validacion",
+          "filas_prueba",
+          "f2_validacion",
+          "ap_validacion",
+          "puntajes_publicados",
+          "evidencias_registradas",
+          "calculado_en",
+          "puntajes_legibles"
+        ],
+        "title": "MetricasModelo",
+        "type": "object"
+      },
+      "MotivoAlerta": {
+        "additionalProperties": false,
+        "description": "``motivo`` del detalle: la alerta explicada en lenguaje operativo (S3).\n\nTres claves, en este orden. ``texto`` es una sola frase que el operador de\nrampa entiende, construida en el servidor con los datos de la alerta (horas\nen UTC y, cuando la zona importa, ``nombre_zona``); nunca contiene nombres\ndel catálogo interno, identificadores ni conceptos SQL. ``referencia_utc``\nes el instante que mira la regla y ``minutos`` lo transcurrido entre ese\ninstante y ``fecha_alerta_utc``, como entero no negativo.",
+        "properties": {
+          "minutos": {
+            "description": "Minutos completos entre `referencia_utc` y `fecha_alerta_utc`; nunca negativos.",
+            "minimum": 0.0,
+            "title": "Minutos",
+            "type": "integer"
+          },
+          "referencia_utc": {
+            "description": "Instante que mira la regla de la alerta, ISO-8601 UTC con `Z` y segundos.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Referencia Utc",
+            "type": "string"
+          },
+          "texto": {
+            "title": "Texto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "texto",
+          "referencia_utc",
+          "minutos"
+        ],
+        "title": "MotivoAlerta",
+        "type": "object"
+      },
+      "PanelDecisiones": {
+        "additionalProperties": false,
+        "description": "``datos`` de ``GET /api/v1/panel/decisiones`` (``T3``).\n\nEs el agregado de las decisiones humanas de alerta visibles para la\nidentidad, no una vista por fila: el panel cuenta y resume, y no publica\nningún identificador ni el texto que escribió el operador.",
+        "properties": {
+          "aeropuerto": {
+            "anyOf": [
+              {
+                "enum": [
+                  "SCL",
+                  "LIM"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Alcance aplicado: el aeropuerto del operador, o `null` cuando la identidad no está acotada a uno (presentador).",
+            "title": "Aeropuerto"
+          },
+          "desde_utc": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Filtro temporal aplicado; `null` cuando no se filtró.",
+            "title": "Desde Utc"
+          },
+          "minutos_p90": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Percentil 90 por rango más cercano; `null` sin filas.",
+            "title": "Minutos P90"
+          },
+          "minutos_promedio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tiempo medio hasta la decisión; `null` sin filas.",
+            "title": "Minutos Promedio"
+          },
+          "pendientes": {
+            "minimum": 0.0,
+            "title": "Pendientes",
+            "type": "integer"
+          },
+          "por_decision": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "CONFIRMADA",
+                "RECHAZADA",
+                "ESCALADA"
+              ]
+            },
+            "title": "Por Decision",
+            "type": "object"
+          },
+          "por_regla": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "CARGA_SIN_ESCANEO",
+                "ENTREGA_NO_CONFIRMADA"
+              ]
+            },
+            "title": "Por Regla",
+            "type": "object"
+          },
+          "tasa_confirmacion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "CONFIRMADA / (CONFIRMADA + RECHAZADA); `null` sin decisiones cerradas. `ESCALADA` queda fuera del denominador.",
+            "title": "Tasa Confirmacion"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "por_decision",
+          "por_regla",
+          "pendientes"
+        ],
+        "title": "PanelDecisiones",
+        "type": "object"
+      },
+      "PasoRuta": {
+        "additionalProperties": false,
+        "description": "Un paso de la ruta A*: nodo y zona del grafo de rampa (§6.1).",
+        "properties": {
+          "nodo_id": {
+            "title": "Nodo Id",
+            "type": "string"
+          },
+          "nombre_zona": {
+            "title": "Nombre Zona",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nodo_id",
+          "nombre_zona"
+        ],
+        "title": "PasoRuta",
+        "type": "object"
+      },
+      "PerfilVuelo": {
+        "additionalProperties": false,
+        "description": "``datos`` de ``GET /api/v1/vuelos/{vuelo_id}/perfil`` (``T26``).\n\nPerfil **retrospectivo** de un vuelo: el grupo del lote K-Means, su etiqueta\ny la silueta del ``k`` elegido, con la procedencia del lote. No es una\nprobabilidad, no es un puntaje de riesgo y no se recalcula por petición.",
+        "properties": {
+          "calculado_en": {
+            "description": "Instante del servidor, ISO-8601 UTC con `Z` y segundos.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Calculado En",
+            "type": "string"
+          },
+          "etiqueta": {
+            "description": "Frase corta derivada de los dos rasgos dominantes del centroide; describe el dato, no un significado de negocio.",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Etiqueta",
+            "type": "string"
+          },
+          "lote": {
+            "description": "Identificador estable del archivo cargado; dos cargas del mismo contenido comparten lote.",
+            "pattern": "^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$",
+            "title": "Lote",
+            "type": "string"
+          },
+          "perfil": {
+            "description": "Número de grupo del lote K-Means (1…k); no es una categoría de riesgo.",
+            "minimum": 1.0,
+            "title": "Perfil",
+            "type": "integer"
+          },
+          "silueta": {
+            "description": "Silueta del `k` elegido en el lote, en [-1, 1]: una medida de cohesión retrospectiva, no una probabilidad ni un riesgo.",
+            "title": "Silueta",
+            "type": "number"
+          },
+          "version_modelo": {
+            "description": "Protocolo reproducible del lote (k-means++, semilla, n_init, versión de scikit-learn).",
+            "pattern": "^[0-9A-Za-z][0-9A-Za-z._+/-]{0,63}$",
+            "title": "Version Modelo",
+            "type": "string"
+          },
+          "vuelo_id": {
+            "pattern": "^VUE-\\d{4}$",
+            "title": "Vuelo Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vuelo_id",
+          "perfil",
+          "etiqueta",
+          "silueta",
+          "version_modelo",
+          "lote",
+          "calculado_en"
+        ],
+        "title": "PerfilVuelo",
+        "type": "object"
+      },
+      "RiesgoDisponibleAlerta": {
+        "additionalProperties": false,
+        "description": "``riesgo`` con el puntaje persistido y evidenciado (§5.4, §6.1).\n\nSolo las seis claves públicas de §5.4, en su orden. ``extra=\"forbid\"``\nimpide publicar por accidente la causa interna o las marcas del almacén\n(``observado_en``, ``disponible_desde``, ``txid_insercion``).\n``supera_umbral`` informa, no decide: la revisión la ordena el operador.",
+        "properties": {
+          "corte_utc": {
+            "description": "Corte de las predictivas, ISO-8601 UTC con `Z` y segundos.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Corte Utc",
+            "type": "string"
+          },
+          "disponible": {
+            "const": true,
+            "title": "Disponible",
+            "type": "boolean"
+          },
+          "modelo": {
+            "title": "Modelo",
+            "type": "string"
+          },
+          "puntaje": {
+            "title": "Puntaje",
+            "type": "number"
+          },
+          "supera_umbral": {
+            "title": "Supera Umbral",
+            "type": "boolean"
+          },
+          "umbral": {
+            "title": "Umbral",
+            "type": "number"
+          }
+        },
+        "required": [
+          "disponible",
+          "puntaje",
+          "umbral",
+          "supera_umbral",
+          "modelo",
+          "corte_utc"
+        ],
+        "title": "RiesgoDisponibleAlerta",
+        "type": "object"
+      },
+      "RiesgoNoDisponibleAlerta": {
+        "additionalProperties": false,
+        "description": "``riesgo`` cuando no hay predicción evidenciada al corte (§5.4).\n\nEs la variante estable y genérica: no publica puntaje, umbral, modelo ni\nningún instante interno, y su ``motivo`` es el texto único del contrato.",
+        "properties": {
+          "disponible": {
+            "const": false,
+            "title": "Disponible",
+            "type": "boolean"
+          },
+          "motivo": {
+            "title": "Motivo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "disponible",
+          "motivo"
+        ],
+        "title": "RiesgoNoDisponibleAlerta",
+        "type": "object"
+      },
+      "RutaAlerta": {
+        "additionalProperties": false,
+        "description": "``ruta`` de §5.4: la salida del Centinela, redondeada a 3 decimales.\n\n``None`` en ``datos.ruta`` significa que el último nodo confirmado y el\ndestino de verificación no comparten camino activo (``SIN_RUTA_INTERNA``).",
+        "properties": {
+          "algoritmo": {
+            "const": "A*",
+            "title": "Algoritmo",
+            "type": "string"
+          },
+          "minutos": {
+            "title": "Minutos",
+            "type": "number"
+          },
+          "pasos": {
+            "items": {
+              "$ref": "#/components/schemas/PasoRuta"
+            },
+            "title": "Pasos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "algoritmo",
+          "minutos",
+          "pasos"
+        ],
+        "title": "RutaAlerta",
+        "type": "object"
+      },
+      "SegmentoConsulta": {
+        "additionalProperties": false,
+        "description": "Un segmento de la respuesta mixta (§5.2, §6.2).\n\n``fuente`` es ``None`` en las respuestas que §6.2 manda sin cita (guardas de\ncanal y «Actualización pendiente»); cuando existe, cita un escaneo\nconfirmado del equipaje autorizado o un documento del JSON local.",
+        "properties": {
+          "fuente": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FuenteConsulta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mensaje": {
+            "title": "Mensaje",
+            "type": "string"
+          },
+          "tipo": {
+            "enum": [
+              "ESTADO",
+              "PROCEDIMIENTO",
+              "ACLARACION",
+              "ATENCION_HUMANA"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tipo",
+          "titulo",
+          "mensaje",
+          "fuente"
+        ],
+        "title": "SegmentoConsulta",
+        "type": "object"
+      },
+      "Sobre_AlertaDetalle_": {
+        "additionalProperties": false,
+        "properties": {
+          "avisos": {
+            "items": {
+              "$ref": "#/components/schemas/Aviso"
+            },
+            "title": "Avisos",
+            "type": "array"
+          },
+          "datos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AlertaDetalle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorApi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "datos",
+          "error",
+          "meta",
+          "avisos"
+        ],
+        "title": "Sobre[AlertaDetalle]",
+        "type": "object"
+      },
+      "Sobre_AvanceSimulacion_": {
+        "additionalProperties": false,
+        "properties": {
+          "avisos": {
+            "items": {
+              "$ref": "#/components/schemas/Aviso"
+            },
+            "title": "Avisos",
+            "type": "array"
+          },
+          "datos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AvanceSimulacion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorApi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "datos",
+          "error",
+          "meta",
+          "avisos"
+        ],
+        "title": "Sobre[AvanceSimulacion]",
+        "type": "object"
+      },
+      "Sobre_ConsultaCopiloto_": {
+        "additionalProperties": false,
+        "properties": {
+          "avisos": {
+            "items": {
+              "$ref": "#/components/schemas/Aviso"
+            },
+            "title": "Avisos",
+            "type": "array"
+          },
+          "datos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConsultaCopiloto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorApi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "datos",
+          "error",
+          "meta",
+          "avisos"
+        ],
+        "title": "Sobre[ConsultaCopiloto]",
+        "type": "object"
+      },
+      "Sobre_DecisionEjecutada_": {
+        "additionalProperties": false,
+        "properties": {
+          "avisos": {
+            "items": {
+              "$ref": "#/components/schemas/Aviso"
+            },
+            "title": "Avisos",
+            "type": "array"
+          },
+          "datos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionEjecutada"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorApi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "datos",
+          "error",
+          "meta",
+          "avisos"
+        ],
+        "title": "Sobre[DecisionEjecutada]",
+        "type": "object"
+      },
+      "Sobre_DecisionRegistrada_": {
+        "additionalProperties": false,
+        "properties": {
+          "avisos": {
+            "items": {
+              "$ref": "#/components/schemas/Aviso"
+            },
+            "title": "Avisos",
+            "type": "array"
+          },
+          "datos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionRegistrada"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorApi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "datos",
+          "error",
+          "meta",
+          "avisos"
+        ],
+        "title": "Sobre[DecisionRegistrada]",
+        "type": "object"
+      },
+      "Sobre_EstadoEquipaje_": {
+        "additionalProperties": false,
+        "properties": {
+          "avisos": {
+            "items": {
+              "$ref": "#/components/schemas/Aviso"
+            },
+            "title": "Avisos",
+            "type": "array"
+          },
+          "datos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EstadoEquipaje"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorApi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "datos",
+          "error",
+          "meta",
+          "avisos"
+        ],
+        "title": "Sobre[EstadoEquipaje]",
+        "type": "object"
+      },
+      "Sobre_EstadoSalud_": {
+        "additionalProperties": false,
+        "properties": {
+          "avisos": {
+            "items": {
+              "$ref": "#/components/schemas/Aviso"
+            },
+            "title": "Avisos",
+            "type": "array"
+          },
+          "datos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EstadoSalud"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorApi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "datos",
+          "error",
+          "meta",
+          "avisos"
+        ],
+        "title": "Sobre[EstadoSalud]",
+        "type": "object"
+      },
+      "Sobre_EvaluacionRuta_": {
+        "additionalProperties": false,
+        "properties": {
+          "avisos": {
+            "items": {
+              "$ref": "#/components/schemas/Aviso"
+            },
+            "title": "Avisos",
+            "type": "array"
+          },
+          "datos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluacionRuta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorApi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "datos",
+          "error",
+          "meta",
+          "avisos"
+        ],
+        "title": "Sobre[EvaluacionRuta]",
+        "type": "object"
+      },
+      "Sobre_Lista_AlertaResumen__": {
+        "additionalProperties": false,
+        "properties": {
+          "avisos": {
+            "items": {
+              "$ref": "#/components/schemas/Aviso"
+            },
+            "title": "Avisos",
+            "type": "array"
+          },
+          "datos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Lista_AlertaResumen_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorApi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "datos",
+          "error",
+          "meta",
+          "avisos"
+        ],
+        "title": "Sobre[Lista[AlertaResumen]]",
+        "type": "object"
+      },
+      "Sobre_MetricasModelo_": {
+        "additionalProperties": false,
+        "properties": {
+          "avisos": {
+            "items": {
+              "$ref": "#/components/schemas/Aviso"
+            },
+            "title": "Avisos",
+            "type": "array"
+          },
+          "datos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MetricasModelo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorApi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "datos",
+          "error",
+          "meta",
+          "avisos"
+        ],
+        "title": "Sobre[MetricasModelo]",
+        "type": "object"
+      },
+      "Sobre_NoneType_": {
+        "additionalProperties": false,
+        "properties": {
+          "avisos": {
+            "items": {
+              "$ref": "#/components/schemas/Aviso"
+            },
+            "title": "Avisos",
+            "type": "array"
+          },
+          "datos": {
+            "title": "Datos",
+            "type": "null"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorApi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "datos",
+          "error",
+          "meta",
+          "avisos"
+        ],
+        "title": "Sobre[NoneType]",
+        "type": "object"
+      },
+      "Sobre_PanelDecisiones_": {
+        "additionalProperties": false,
+        "properties": {
+          "avisos": {
+            "items": {
+              "$ref": "#/components/schemas/Aviso"
+            },
+            "title": "Avisos",
+            "type": "array"
+          },
+          "datos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanelDecisiones"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorApi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "datos",
+          "error",
+          "meta",
+          "avisos"
+        ],
+        "title": "Sobre[PanelDecisiones]",
+        "type": "object"
+      },
+      "Sobre_PerfilVuelo_": {
+        "additionalProperties": false,
+        "properties": {
+          "avisos": {
+            "items": {
+              "$ref": "#/components/schemas/Aviso"
+            },
+            "title": "Avisos",
+            "type": "array"
+          },
+          "datos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PerfilVuelo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorApi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "datos",
+          "error",
+          "meta",
+          "avisos"
+        ],
+        "title": "Sobre[PerfilVuelo]",
+        "type": "object"
+      },
+      "SolicitudAvance": {
+        "additionalProperties": false,
+        "description": "Cuerpo de ``POST /api/v1/simulacion/avanzar`` (§5.5).\n\n``extra=\"forbid\"``: una clave de más —``origen``, por ejemplo— no puede\ncolarse en el avance; el origen lo fija la ruta como ``MANUAL``.",
+        "properties": {
+          "hasta_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tope opcional ISO-8601 con zona horaria; solo recorta el avance, nunca retrocede el reloj.",
+            "title": "Hasta Utc"
+          },
+          "pasos": {
+            "default": 1,
+            "description": "Intervalos de 5 minutos a avanzar: entero entre 1 y 100000 (1 por defecto).",
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Pasos",
+            "type": "integer"
+          }
+        },
+        "title": "SolicitudAvance",
+        "type": "object"
+      },
+      "SolicitudConsulta": {
+        "additionalProperties": false,
+        "description": "Cuerpo de ``POST /api/v1/copiloto/consultas`` (§5.2).\n\n``extra=\"forbid\"``: una clave de más no puede colarse en la consulta. La\nlongitud de ``pregunta`` y la ambigüedad de códigos ``BAG-`` las valida la\ncapa pura ya commiteada (``app.servicios.copiloto_estado``), que conserva\nlos motivos exactos de §5.2; aquí solo se fija la forma del cuerpo.",
+        "properties": {
+          "canal": {
+            "enum": [
+              "APP",
+              "WEB"
+            ],
+            "title": "Canal",
+            "type": "string"
+          },
+          "corte_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corte Utc"
+          },
+          "equipaje_id": {
+            "title": "Equipaje Id",
+            "type": "string"
+          },
+          "pregunta": {
+            "title": "Pregunta",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pregunta",
+          "equipaje_id",
+          "canal"
+        ],
+        "title": "SolicitudConsulta",
+        "type": "object"
+      },
+      "SolicitudDecision": {
+        "additionalProperties": false,
+        "description": "Cuerpo de ``POST /api/v1/rampa/alertas/{id}/decision`` (``011``).\n\nSolo ``decision`` (catálogo cerrado) y un ``motivo`` opcional y acotado. El\ncuerpo no lleva la identidad, el aeropuerto, el instante ni la ruta: eso lo\naporta la ruta ya autenticada y el servidor. ``extra=\"forbid\"`` cierra el\ncontrato: una clave de más es ``PETICION_INVALIDA`` (400).",
+        "properties": {
+          "decision": {
+            "enum": [
+              "CONFIRMADA",
+              "RECHAZADA",
+              "ESCALADA"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "SolicitudDecision",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "SupabaseJwt": {
+        "bearerFormat": "JWT",
+        "description": "JWT de Supabase Auth en la cabecera `Authorization: Bearer <jwt>`. El rol y el aeropuerto salen solo de `app_metadata`.",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "LATAM Equipaje · API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/copiloto/consultas": {
+      "post": {
+        "description": "Responde una pregunta de pasajero con una **respuesta mixta** por segmentos: el estado confirmado del equipaje al corte y el procedimiento documental citado del catálogo local. Exige token de Supabase Auth (pasajero sobre su equipaje, operador sobre el de su aeropuerto) y `Idempotency-Key` (UUID): repetir la clave devuelve el mismo `datos` con `idempotente: true`; otra carga con la misma clave es `409 CONFLICTO_IDEMPOTENCIA`.",
+        "operationId": "consulta_del_copiloto_api_v1_copiloto_consultas_post",
+        "parameters": [
+          {
+            "description": "UUID de idempotencia de la mutación (§4.2). Repetir la clave devuelve el mismo `datos` con `idempotente: true`.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID de idempotencia de la mutación (§4.2). Repetir la clave devuelve el mismo `datos` con `idempotente: true`.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudConsulta"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_ConsultaCopiloto_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "PETICION_INVALIDA: La petición no cumple el contrato: revisa los campos indicados en detalle."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_AUTENTICADO: Falta el token de acceso o no es válido."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "SIN_PERMISO: Tu rol no permite esta operación sobre este recurso."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "CONFLICTO_IDEMPOTENCIA: La clave de idempotencia ya se usó con otra carga."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "LIMITE_EXCEDIDO: Se superó el límite de consultas. Reintenta más tarde."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO: Ocurrió un error no esperado. Informa el identificador de traza."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "DEPENDENCIA_NO_DISPONIBLE: El almacén de datos no responde. Reintenta en unos segundos."
+          }
+        },
+        "security": [
+          {
+            "SupabaseJwt": []
+          }
+        ],
+        "summary": "Consulta el Copiloto de Equipaje",
+        "tags": [
+          "copiloto"
+        ]
+      }
+    },
+    "/api/v1/equipajes/{codigo}/estado": {
+      "get": {
+        "description": "Devuelve el estado del equipaje al corte efectivo `min(corte, now())`, con solo lecturas `CONFIRMADO` y un historial acotado a 20 eventos. Exige token de Supabase Auth y aplica el alcance del rol: el pasajero solo ve su equipaje (403 sin revelar existencia); operador y presentador leen según aeropuerto.",
+        "operationId": "estado_del_equipaje_api_v1_equipajes__codigo__estado_get",
+        "parameters": [
+          {
+            "description": "Código del equipaje, con formato `BAG-######`.",
+            "in": "path",
+            "name": "codigo",
+            "required": true,
+            "schema": {
+              "description": "Código del equipaje, con formato `BAG-######`.",
+              "pattern": "^BAG-\\d{6}$",
+              "title": "Codigo",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Corte ISO-8601 UTC. Por defecto `now()`; nunca futuro ni sin zona.",
+            "in": "query",
+            "name": "corte",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Corte ISO-8601 UTC. Por defecto `now()`; nunca futuro ni sin zona.",
+              "title": "Corte"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_EstadoEquipaje_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "PETICION_INVALIDA: La petición no cumple el contrato: revisa los campos indicados en detalle."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_AUTENTICADO: Falta el token de acceso o no es válido."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "SIN_PERMISO: Tu rol no permite esta operación sobre este recurso."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_ENCONTRADO: No existe el recurso solicitado."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "LIMITE_EXCEDIDO: Se superó el límite de consultas. Reintenta más tarde."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO: Ocurrió un error no esperado. Informa el identificador de traza."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "DEPENDENCIA_NO_DISPONIBLE: El almacén de datos no responde. Reintenta en unos segundos."
+          }
+        },
+        "security": [
+          {
+            "SupabaseJwt": []
+          }
+        ],
+        "summary": "Estado de un equipaje al corte",
+        "tags": [
+          "equipajes"
+        ]
+      }
+    },
+    "/api/v1/modelo/metricas": {
+      "get": {
+        "description": "Devuelve las métricas del último lote publicado del modelo predictivo —partición temporal, SVM RBF `C=0.1` y umbral fijado por F2 en validación—: versión del artefacto, umbral, partición, filas de entrenamiento/validación/prueba, F2 y AP de validación, puntajes publicados, evidencias registradas, el instante del servidor y la bandera `puntajes_legibles`, que informa si hoy existe algún puntaje legible por el detalle de alerta. No publica datos por fila: ni maletas, ni puntajes individuales, ni umbrales de equipajes. Exige token de Supabase Auth; el operador y el presentador leen, el pasajero no tiene acceso. Sin ningún lote publicado responde 404.",
+        "operationId": "metricas_del_modelo_api_v1_modelo_metricas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_MetricasModelo_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_AUTENTICADO: Falta el token de acceso o no es válido."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "SIN_PERMISO: Tu rol no permite esta operación sobre este recurso."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_ENCONTRADO: No existe el recurso solicitado."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "LIMITE_EXCEDIDO: Se superó el límite de consultas. Reintenta más tarde."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO: Ocurrió un error no esperado. Informa el identificador de traza."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "DEPENDENCIA_NO_DISPONIBLE: El almacén de datos no responde. Reintenta en unos segundos."
+          }
+        },
+        "security": [
+          {
+            "SupabaseJwt": []
+          }
+        ],
+        "summary": "Métricas publicadas del modelo predictivo",
+        "tags": [
+          "modelo"
+        ]
+      }
+    },
+    "/api/v1/panel/decisiones": {
+      "get": {
+        "description": "Devuelve el agregado de las decisiones humanas registradas sobre las alertas visibles para la identidad: cuántas se confirmaron, rechazaron o escalaron (`por_decision`, siempre con las tres claves), cuántas por regla de la alerta (`por_regla`, catálogo cerrado), la tasa de confirmación, los minutos medios y el percentil 90 hasta la decisión, y cuántas siguen pendientes. No publica datos por fila: ni identificadores de alerta, equipaje o vuelo, ni el motivo libre del operador, ni puntajes. Exige token de Supabase Auth; el operador lee su aeropuerto, el presentador los dos y el pasajero no tiene acceso. Sin decisiones registradas responde 200 con conteos en cero y tasas nulas.",
+        "operationId": "decisiones_del_panel_api_v1_panel_decisiones_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_PanelDecisiones_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_AUTENTICADO: Falta el token de acceso o no es válido."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "SIN_PERMISO: Tu rol no permite esta operación sobre este recurso."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "LIMITE_EXCEDIDO: Se superó el límite de consultas. Reintenta más tarde."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO: Ocurrió un error no esperado. Informa el identificador de traza."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "DEPENDENCIA_NO_DISPONIBLE: El almacén de datos no responde. Reintenta en unos segundos."
+          }
+        },
+        "security": [
+          {
+            "SupabaseJwt": []
+          }
+        ],
+        "summary": "Agregado de decisiones humanas de las alertas de rampa",
+        "tags": [
+          "panel"
+        ]
+      }
+    },
+    "/api/v1/rampa/alertas": {
+      "get": {
+        "description": "Devuelve las alertas de rampa en la colección única `{items, siguiente_cursor}`, ordenadas por prioridad (`ALTA` primero), fecha descendente y `alerta_id` ascendente. Exige token de Supabase Auth: el operador lee su aeropuerto (un `airport` ajeno es 403), el presentador lee ambos y el pasajero no tiene acceso. `limite` va de 1 a 200 (50 por defecto) y `cursor` es opaco y está atado a su alcance.",
+        "operationId": "listado_de_alertas_api_v1_rampa_alertas_get",
+        "parameters": [
+          {
+            "description": "Aeropuerto del catálogo (`SCL` o `LIM`); ausente = alcance del rol.",
+            "in": "query",
+            "name": "airport",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "SCL",
+                    "LIM"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Aeropuerto del catálogo (`SCL` o `LIM`); ausente = alcance del rol.",
+              "title": "Airport"
+            }
+          },
+          {
+            "description": "Estado de la alerta: `PENDIENTE_REVISION` (inicial), `EN_REVISION` (escalada), `CONFIRMADA` o `RECHAZADA`.",
+            "in": "query",
+            "name": "estado",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "PENDIENTE_REVISION",
+                    "EN_REVISION",
+                    "CONFIRMADA",
+                    "RECHAZADA"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Estado de la alerta: `PENDIENTE_REVISION` (inicial), `EN_REVISION` (escalada), `CONFIRMADA` o `RECHAZADA`.",
+              "title": "Estado"
+            }
+          },
+          {
+            "description": "Prioridad de la alerta (`ALTA` o `MEDIA`).",
+            "in": "query",
+            "name": "prioridad",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ALTA",
+                    "MEDIA"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prioridad de la alerta (`ALTA` o `MEDIA`).",
+              "title": "Prioridad"
+            }
+          },
+          {
+            "description": "Tamaño de página: 1 a 200 (50 por defecto).",
+            "in": "query",
+            "name": "limite",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Tamaño de página: 1 a 200 (50 por defecto).",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limite",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Cursor opaco de la página anterior; está atado al alcance.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Cursor opaco de la página anterior; está atado al alcance.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_Lista_AlertaResumen__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "PETICION_INVALIDA: La petición no cumple el contrato: revisa los campos indicados en detalle."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_AUTENTICADO: Falta el token de acceso o no es válido."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "SIN_PERMISO: Tu rol no permite esta operación sobre este recurso."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "LIMITE_EXCEDIDO: Se superó el límite de consultas. Reintenta más tarde."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO: Ocurrió un error no esperado. Informa el identificador de traza."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "DEPENDENCIA_NO_DISPONIBLE: El almacén de datos no responde. Reintenta en unos segundos."
+          }
+        },
+        "security": [
+          {
+            "SupabaseJwt": []
+          }
+        ],
+        "summary": "Lista las alertas de rampa con orden estable",
+        "tags": [
+          "rampa"
+        ]
+      }
+    },
+    "/api/v1/rampa/alertas/{alerta_id}": {
+      "get": {
+        "description": "Devuelve el detalle operativo de una alerta: sus diez campos del contrato, la ruta A* entre el último nodo confirmado y el destino de verificación (redondeada a 3 decimales), la variante de `riesgo` y `confirmacion_requerida`. El operador la lee en su aeropuerto y recibe `riesgo`; el presentador la lee en ambos y recibe el detalle **sin** `riesgo`; el pasajero no tiene acceso. Una alerta de otro aeropuerto y una inexistente responden el mismo `404`, sin revelar existencia.",
+        "operationId": "detalle_de_alerta_api_v1_rampa_alertas__alerta_id__get",
+        "parameters": [
+          {
+            "description": "Identificador de la alerta, con formato `ALT-#####`.",
+            "in": "path",
+            "name": "alerta_id",
+            "required": true,
+            "schema": {
+              "description": "Identificador de la alerta, con formato `ALT-#####`.",
+              "pattern": "^ALT-\\d{5}$",
+              "title": "Alerta Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_AlertaDetalle_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "PETICION_INVALIDA: La petición no cumple el contrato: revisa los campos indicados en detalle."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_AUTENTICADO: Falta el token de acceso o no es válido."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "SIN_PERMISO: Tu rol no permite esta operación sobre este recurso."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_ENCONTRADO: No existe el recurso solicitado."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "LIMITE_EXCEDIDO: Se superó el límite de consultas. Reintenta más tarde."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO: Ocurrió un error no esperado. Informa el identificador de traza."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "DEPENDENCIA_NO_DISPONIBLE: El almacén de datos no responde. Reintenta en unos segundos."
+          }
+        },
+        "security": [
+          {
+            "SupabaseJwt": []
+          }
+        ],
+        "summary": "Detalle de una alerta con la ruta a estrella",
+        "tags": [
+          "rampa"
+        ]
+      }
+    },
+    "/api/v1/rampa/alertas/{alerta_id}/decision": {
+      "get": {
+        "description": "Devuelve el registro de auditoría de la decisión de una alerta visible para la identidad: el operador la lee en su aeropuerto y el presentador en ambos; el pasajero no tiene acceso. Una alerta sin decisión, de otro aeropuerto o inexistente responde el mismo 404. El cuerpo no incluye el `sub` del actor ni los datos internos de idempotencia.",
+        "operationId": "decision_de_alerta_api_v1_rampa_alertas__alerta_id__decision_get",
+        "parameters": [
+          {
+            "description": "Identificador de la alerta, con formato `ALT-#####`.",
+            "in": "path",
+            "name": "alerta_id",
+            "required": true,
+            "schema": {
+              "description": "Identificador de la alerta, con formato `ALT-#####`.",
+              "pattern": "^ALT-\\d{5}$",
+              "title": "Alerta Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_DecisionRegistrada_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "PETICION_INVALIDA: La petición no cumple el contrato: revisa los campos indicados en detalle."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_AUTENTICADO: Falta el token de acceso o no es válido."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "SIN_PERMISO: Tu rol no permite esta operación sobre este recurso."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_ENCONTRADO: No existe el recurso solicitado."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "LIMITE_EXCEDIDO: Se superó el límite de consultas. Reintenta más tarde."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO: Ocurrió un error no esperado. Informa el identificador de traza."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "DEPENDENCIA_NO_DISPONIBLE: El almacén de datos no responde. Reintenta en unos segundos."
+          }
+        },
+        "security": [
+          {
+            "SupabaseJwt": []
+          }
+        ],
+        "summary": "Decisión registrada de una alerta de rampa",
+        "tags": [
+          "rampa"
+        ]
+      },
+      "post": {
+        "description": "Registra la decisión del operador sobre una alerta de su aeropuerto: `CONFIRMADA` y `RECHAZADA` cierran la alerta y `ESCALADA` la deja en `EN_REVISION`. Exige token de Supabase Auth de un operador con aeropuerto (el pasajero y el presentador no mutan) y la cabecera `Idempotency-Key` con un UUID v4. La auditoría guarda el snapshot de la ruta y del riesgo mostrados. Repetir la clave con el mismo cuerpo devuelve el mismo registro con `idempotente: true` sin volver a escribir; con otra carga, o con una alerta ya decidida, responde 409 `CONFLICTO_IDEMPOTENCIA`. Una alerta de otro aeropuerto y una inexistente responden el mismo 404.",
+        "operationId": "decidir_de_alerta_api_v1_rampa_alertas__alerta_id__decision_post",
+        "parameters": [
+          {
+            "description": "Identificador de la alerta, con formato `ALT-#####`.",
+            "in": "path",
+            "name": "alerta_id",
+            "required": true,
+            "schema": {
+              "description": "Identificador de la alerta, con formato `ALT-#####`.",
+              "pattern": "^ALT-\\d{5}$",
+              "title": "Alerta Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "UUID v4 obligatorio de la mutación (§4.2). Repetirlo con el mismo cuerpo devuelve el mismo registro con `idempotente: true`.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "UUID v4 obligatorio de la mutación (§4.2). Repetirlo con el mismo cuerpo devuelve el mismo registro con `idempotente: true`.",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudDecision",
+                "description": "Decisión del operador y su motivo opcional (500 caracteres)."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_DecisionEjecutada_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "PETICION_INVALIDA: La petición no cumple el contrato: revisa los campos indicados en detalle."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_AUTENTICADO: Falta el token de acceso o no es válido."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "SIN_PERMISO: Tu rol no permite esta operación sobre este recurso."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_ENCONTRADO: No existe el recurso solicitado."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "CONFLICTO_IDEMPOTENCIA: La clave de idempotencia ya se usó con otra carga."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "LIMITE_EXCEDIDO: Se superó el límite de consultas. Reintenta más tarde."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO: Ocurrió un error no esperado. Informa el identificador de traza."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "DEPENDENCIA_NO_DISPONIBLE: El almacén de datos no responde. Reintenta en unos segundos."
+          }
+        },
+        "security": [
+          {
+            "SupabaseJwt": []
+          }
+        ],
+        "summary": "Registra la decisión humana de una alerta de rampa",
+        "tags": [
+          "rampa"
+        ]
+      }
+    },
+    "/api/v1/rampa/ruta": {
+      "get": {
+        "description": "Responde «¿qué pasa si se cierra este tramo?» entre dos nodos del grafo de rampa: la ruta A* vigente (`ruta_antes`), la que queda con el cierre aplicado (`ruta_despues`), el delta en minutos, el aviso `SIN_RUTA_INTERNA` cuando no queda ruta y una explicación que nunca afirma pérdida ni un cierre real. `cerrar` es repetible y cada valor nombra un arco dirigido `NODO_A>NODO_B`; `cerrar_nodo` es repetible y cierra todos los arcos incidentes de un nodo. Se admiten hasta 8 cierres por consulta y el servidor valida su formato antes de leer el grafo (`400 PETICION_INVALIDA`). El operador solo alcanza el grafo de su aeropuerto, el presentador lee ambos y el pasajero no tiene acceso. El what-if no persiste nada: informa, no decide.",
+        "operationId": "ruta_con_cierre_api_v1_rampa_ruta_get",
+        "parameters": [
+          {
+            "description": "Nodo de origen del tramo, con formato `AAA##` (por ejemplo `LIM01`).",
+            "in": "query",
+            "name": "origen",
+            "required": true,
+            "schema": {
+              "description": "Nodo de origen del tramo, con formato `AAA##` (por ejemplo `LIM01`).",
+              "pattern": "^[A-Z]{3}\\d{2}$",
+              "title": "Origen",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nodo de destino del tramo, con formato `AAA##` (por ejemplo `LIM06`).",
+            "in": "query",
+            "name": "destino",
+            "required": true,
+            "schema": {
+              "description": "Nodo de destino del tramo, con formato `AAA##` (por ejemplo `LIM06`).",
+              "pattern": "^[A-Z]{3}\\d{2}$",
+              "title": "Destino",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Arco dirigido a cerrar, `NODO_A>NODO_B`; repetible. Hasta 8 cierres por consulta.",
+            "in": "query",
+            "name": "cerrar",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Arco dirigido a cerrar, `NODO_A>NODO_B`; repetible. Hasta 8 cierres por consulta.",
+              "title": "Cerrar"
+            }
+          },
+          {
+            "description": "Nodo cuyos arcos incidentes se cierran todos; repetible. Hasta 8 cierres por consulta.",
+            "in": "query",
+            "name": "cerrar_nodo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nodo cuyos arcos incidentes se cierran todos; repetible. Hasta 8 cierres por consulta.",
+              "title": "Cerrar Nodo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_EvaluacionRuta_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "PETICION_INVALIDA: La petición no cumple el contrato: revisa los campos indicados en detalle."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_AUTENTICADO: Falta el token de acceso o no es válido."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "SIN_PERMISO: Tu rol no permite esta operación sobre este recurso."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_ENCONTRADO: No existe el recurso solicitado."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "LIMITE_EXCEDIDO: Se superó el límite de consultas. Reintenta más tarde."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO: Ocurrió un error no esperado. Informa el identificador de traza."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "DEPENDENCIA_NO_DISPONIBLE: El almacén de datos no responde. Reintenta en unos segundos."
+          }
+        },
+        "security": [
+          {
+            "SupabaseJwt": []
+          }
+        ],
+        "summary": "Simula el cierre de tramos sobre el grafo del Centinela",
+        "tags": [
+          "rampa"
+        ]
+      }
+    },
+    "/api/v1/salud": {
+      "get": {
+        "description": "Healthcheck sin token: informa que el proceso responde y la versión publicada. No lee el almacén ni aplica corte temporal.",
+        "operationId": "salud_api_v1_salud_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_EstadoSalud_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "PETICION_INVALIDA: La petición no cumple el contrato: revisa los campos indicados en detalle."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO: Ocurrió un error no esperado. Informa el identificador de traza."
+          }
+        },
+        "summary": "Verifica que el servicio responde",
+        "tags": [
+          "salud"
+        ]
+      }
+    },
+    "/api/v1/simulacion/avanzar": {
+      "post": {
+        "description": "Mueve el reloj de la simulación en intervalos de 5 minutos usando la misma función que el cron: `pasos` es el presupuesto de intervalos (1 a 100000) y `hasta_utc` solo lo recorta. Exige token de Supabase Auth de un operador con aeropuerto (el pasajero y el presentador no tienen acceso) y la cabecera `Idempotency-Key` con un UUID v4. Repetir la clave con el mismo cuerpo devuelve el mismo `datos` con `idempotente: true` sin volver a escribir; con otra carga responde 409 `CONFLICTO_IDEMPOTENCIA`. Una simulación `TERMINAL` congela el reloj y sus llamadas son no-ops idempotentes.",
+        "operationId": "avanzar_simulacion_api_v1_simulacion_avanzar_post",
+        "parameters": [
+          {
+            "description": "UUID v4 obligatorio de la mutación (§4.2, §5.5). Repetirlo con el mismo cuerpo devuelve el mismo `datos` con `idempotente: true`.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "UUID v4 obligatorio de la mutación (§4.2, §5.5). Repetirlo con el mismo cuerpo devuelve el mismo `datos` con `idempotente: true`.",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudAvance",
+                "description": "Presupuesto de intervalos de 5 minutos y tope opcional en UTC."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_AvanceSimulacion_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "PETICION_INVALIDA: La petición no cumple el contrato: revisa los campos indicados en detalle."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_AUTENTICADO: Falta el token de acceso o no es válido."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "SIN_PERMISO: Tu rol no permite esta operación sobre este recurso."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "CONFLICTO_IDEMPOTENCIA: La clave de idempotencia ya se usó con otra carga."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "LIMITE_EXCEDIDO: Se superó el límite de consultas. Reintenta más tarde."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO: Ocurrió un error no esperado. Informa el identificador de traza."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "DEPENDENCIA_NO_DISPONIBLE: El almacén de datos no responde. Reintenta en unos segundos."
+          }
+        },
+        "security": [
+          {
+            "SupabaseJwt": []
+          }
+        ],
+        "summary": "Avanza la simulación de demostración con una clave idempotente",
+        "tags": [
+          "simulacion"
+        ]
+      }
+    },
+    "/api/v1/vuelos/{vuelo_id}/perfil": {
+      "get": {
+        "description": "Devuelve el perfil **retrospectivo** del vuelo que materializó el lote K-Means: el grupo asignado (`perfil`), la etiqueta corta de su centroide, la silueta del `k` elegido, el protocolo del lote, la identidad de la carga y el instante del servidor. Describe una operación ya terminada: **es retrospectivo y no es un puntaje de riesgo**, no predice nada y no alimenta la variante `riesgo` del detalle de alerta (`AGENT.md` §6.1). Exige token de Supabase Auth; el operador y el presentador leen, el pasajero no tiene acceso. Un vuelo inexistente y un vuelo sin perfil cargado responden el mismo 404, sin revelar existencia.",
+        "operationId": "perfil_del_vuelo_api_v1_vuelos__vuelo_id__perfil_get",
+        "parameters": [
+          {
+            "description": "Identificador del vuelo, con formato `VUE-####`.",
+            "in": "path",
+            "name": "vuelo_id",
+            "required": true,
+            "schema": {
+              "description": "Identificador del vuelo, con formato `VUE-####`.",
+              "pattern": "^VUE-\\d{4}$",
+              "title": "Vuelo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_PerfilVuelo_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "PETICION_INVALIDA: La petición no cumple el contrato: revisa los campos indicados en detalle."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_AUTENTICADO: Falta el token de acceso o no es válido."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "SIN_PERMISO: Tu rol no permite esta operación sobre este recurso."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "NO_ENCONTRADO: No existe el recurso solicitado."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "LIMITE_EXCEDIDO: Se superó el límite de consultas. Reintenta más tarde."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO: Ocurrió un error no esperado. Informa el identificador de traza."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sobre_NoneType_"
+                }
+              }
+            },
+            "description": "DEPENDENCIA_NO_DISPONIBLE: El almacén de datos no responde. Reintenta en unos segundos."
+          }
+        },
+        "security": [
+          {
+            "SupabaseJwt": []
+          }
+        ],
+        "summary": "Perfil retrospectivo de un vuelo",
+        "tags": [
+          "vuelos"
+        ]
+      }
+    }
+  }
+}

@@ -1,6 +1,19 @@
 """Pool de Postgres del proceso web, creado desde ``DATABASE_URL`` (§3, §8).
 
-Este módulo es el único lugar donde el servicio abre conexiones al almacén:
+Este módulo es el lugar donde el servicio abre las conexiones **de sus
+repositorios** al almacén. La única excepción es el catálogo documental:
+
+- **La excepción, declarada: el catálogo del Copiloto.**
+  ``app/servicios/documentos.py`` abre su **propia** conexión de solo lectura
+  para leer ``public.documentos_conocimiento()`` cuando hay ``DATABASE_URL``,
+  porque el lector es puro (TF-IDF) y no depende de ``app.state``. Es una
+  conexión por proceso (el router cachea la base en ``app.state`` con cerrojo),
+  usa :func:`opciones_de_conexion` y :data:`ESPERA_SEGUNDOS` de este módulo, y
+  nunca escribe.
+
+Reglas del pool:
+
+- **Una sola configuración: ``DATABASE_URL``.**
 
 - **Una sola configuración: ``DATABASE_URL``.** No se leen ``.env``, archivos de
   credenciales ni variables extra: el DSN llega del entorno del despliegue

@@ -1,0 +1,41 @@
+{
+  "title": "LATAM Equipaje · consola de operador y panel de pasajero",
+  "brief": "Paneles del sistema multiagente de equipaje del piloto SCL–LIM: consola de operador con la ruta A* y la decisión de la alerta, panel de pasajero con el estado del equipaje y la respuesta del copiloto, y una dirección alternativa de alta densidad para el operador experto. Captura el lenguaje visual ya existente en el prototipo de los cuadernos y en AGENT.md §9, con tokens vinculantes de marca. Se suman una dirección minimalista y responsive para la consola y la pantalla de acceso con enlace por correo que exige §8.",
+  "artboards": [
+    {
+      "file": "01-consola-operador.html",
+      "title": "Consola de operador · evolución del prototipo",
+      "tradeoff": "Fiel al prototipo y autoexplicativa con tarjetas y métricas rotuladas; ocupa más alto por caso y muestra menos alertas por pantalla.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-panel-pasajero.html",
+      "title": "Panel de pasajero · marco móvil con los cinco estados",
+      "tradeoff": "Lectura cómoda a 16/1,5 con objetivos táctiles de 44 px; exige desplazamiento y muestra un solo equipaje por vez.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-densidad-operativa.html",
+      "title": "Densidad operativa · maestro/detalle con teclado",
+      "tradeoff": "Más rápida para el escaneo experto y repetido con filas de 36 px y detalle en columna fija; peor para quien entra por primera vez, porque no hay tarjetas explicativas y el flujo depende de atajos.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-minimalista.html",
+      "title": "Minimalista y responsive · tres alertas, una acción",
+      "tradeoff": "Baja la señalización al mínimo —tres alertas, un coral por vista, identificadores en letra pequeña— y colapsa por contenedor hasta 390 px; a cambio, el operador ve menos casos a la vez y necesita abrir cada alerta para leer la ruta completa.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "05-acceso.html",
+      "title": "Acceso con enlace por correo · siete estados",
+      "tradeoff": "Mobile-first y sin contraseña, con cada estado del enlace mágico diseñado y el destino por rol explicado; depende del correo —un enlace que puede demorar o vencer— y no cubre recuperación de cuenta, que el piloto todavía no tiene.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

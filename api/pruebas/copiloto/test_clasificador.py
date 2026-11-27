@@ -91,7 +91,7 @@ from app.servicios.copiloto import (  # noqa: E402
     MODO_ESTRUCTURADO,
     MODO_RESPALDO_ESTRUCTURADO,
 )
-from app.servicios.documentos import cargar_base_conocimiento  # noqa: E402
+from app.servicios.documentos import cargar_base_conocimiento_archivo  # noqa: E402
 
 #: Clave de mentira: nunca hay credenciales reales en el repositorio ni aquí.
 CLAVE_FALSA = "clave-de-prueba-sin-valor"
@@ -197,7 +197,7 @@ class BaseClasificador(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.base = cargar_base_conocimiento(BASE_CONOCIMIENTO)
+        cls.base = cargar_base_conocimiento_archivo(BASE_CONOCIMIENTO)
         cls.documentos = sorted(cls.base.documentos)
 
     def clasificar(self, pregunta: str, entorno: dict[str, str], transporte: object):

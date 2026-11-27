@@ -8,15 +8,16 @@ Reglas verificables del corte:
   su forma canónica: claves ordenadas, UTF-8 sin BOM, sangría de dos espacios,
   salto de línea final y **sin marcas de tiempo**. Un cambio de contrato que no
   regenere el snapshot hace fallar esta prueba (``AGENT.md`` §4.4).
-- El snapshot publica exactamente las **diez** rutas del corte: la salud y las
-  nueve rutas del contrato (§5), incluida la decisión de la alerta (``POST`` y
+- El snapshot publica exactamente las **once** rutas del corte: la salud y las
+  diez rutas del contrato (§5), incluida la decisión de la alerta (``POST`` y
   ``GET`` de ``/rampa/alertas/{id}/decision``, ``T20``), el what-if de
   cierre de tramos (``GET /rampa/ruta``, ``S12``), las métricas publicadas del
-  modelo (``GET /modelo/metricas``, ``T25``) y el perfil retrospectivo por
-  vuelo (``GET /vuelos/{vuelo_id}/perfil``, ``T26``). Una
+  modelo (``GET /modelo/metricas``, ``T25``), el perfil retrospectivo por
+  vuelo (``GET /vuelos/{vuelo_id}/perfil``, ``T26``) y el agregado de
+  decisiones del panel (``GET /panel/decisiones``, ``T3``). Una
   ruta extra o faltante es un cambio de contrato, no un detalle de
   implementación.
-- Las nueve rutas protegidas declaran el esquema ``http``/``bearer`` y publican
+- Las diez rutas protegidas declaran el esquema ``http``/``bearer`` y publican
   ``429 LIMITE_EXCEDIDO`` (§8); la salud no exige token ni cobra límite.
 - El documento es **estable**: construir la app dos veces produce el mismo
   documento canónico, así que el snapshot no depende del reloj ni del orden de
@@ -49,7 +50,7 @@ if str(RAIZ_API) not in sys.path:
 RUTA_SNAPSHOT = Path(__file__).resolve().parent / "snapshot_openapi.json"
 RUTA_OPENAPI = "/api/v1/openapi.json"
 
-#: Las diez rutas del corte: salud más las nueve del contrato (§5).
+#: Las once rutas del corte: salud más las diez del contrato (§5).
 RUTA_SALUD = "/api/v1/salud"
 RUTAS_PROTEGIDAS = {
     "/api/v1/equipajes/{codigo}/estado",
@@ -68,6 +69,9 @@ RUTAS_PROTEGIDAS = {
     # Perfil retrospectivo por vuelo (T26, 013_perfil_vuelo.sql): lectura
     # acotada del lote K-Means; no es un puntaje de riesgo.
     "/api/v1/vuelos/{vuelo_id}/perfil",
+    # Agregado de decisiones del panel (T3, 011_decision_alerta.sql): conteos
+    # por rol y aeropuerto, sin una sola fila de alerta ni de decisión.
+    "/api/v1/panel/decisiones",
 }
 RUTAS_PUBLICADAS = RUTAS_PROTEGIDAS | {RUTA_SALUD}
 
@@ -182,14 +186,14 @@ class SnapshotIgualAlDocumentoVivoTest(unittest.TestCase):
 
 @unittest.skipUnless(TestClient is not None, MOTIVO_OMISION)
 class SnapshotDelCorteTest(unittest.TestCase):
-    """El snapshot fija las nueve rutas protegidas, el Bearer y el 429."""
+    """El snapshot fija las diez rutas protegidas, el Bearer y el 429."""
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.documento = json.loads(RUTA_SNAPSHOT.read_text(encoding="utf-8"))
         cls.rutas = cls.documento["paths"]
 
-    def test_publica_exactamente_las_diez_rutas_del_corte(self) -> None:
+    def test_publica_exactamente_las_once_rutas_del_corte(self) -> None:
         self.assertEqual(set(self.rutas), RUTAS_PUBLICADAS)
 
     def test_la_salud_no_exige_esquema_ni_publica_limite(self) -> None:
@@ -198,7 +202,7 @@ class SnapshotDelCorteTest(unittest.TestCase):
         self.assertNotIn("security", operacion)
         self.assertNotIn("429", operacion["responses"])
 
-    def test_las_nueve_rutas_protegidas_exigen_bearer_y_429(self) -> None:
+    def test_las_diez_rutas_protegidas_exigen_bearer_y_429(self) -> None:
         for ruta in sorted(RUTAS_PROTEGIDAS):
             with self.subTest(ruta=ruta):
                 operaciones = [

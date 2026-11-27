@@ -107,11 +107,118 @@ Comprobaciones antes de aplicar:
 - Después de las migraciones se ejecuta el importador idempotente
   (`api/datos/importar.py`), que no es una migración y nunca escribe en
   `datasets/`.
-- `012_metricas_modelo.sql` no carga métricas: la tabla nace vacía y la llena el
-  publicador offline (`api/ml/publicar.py --metricas`) después de publicar el
-  puntaje. Mientras no haya un lote registrado, `GET /api/v1/modelo/metricas`
-  responde `404 NO_ENCONTRADO`; si la migración falta, responde
-  `503 DEPENDENCIA_NO_DISPONIBLE` (nunca ceros inventados).
+- `012_metricas_modelo.sql` no carga métricas: la tabla nace vacía. **Publicar
+  la auditoría es un paso de despliegue explícito**, después de importar la
+  semilla y de publicar el puntaje de riesgo:
+
+  ```bash
+  # El DSN va SOLO por entorno (no hay bandera que lo acepte) y nunca se imprime.
+  # Es el rol confiable: puede ser la MISMA base del API con otro rol, nunca su
+  # misma conexión. Exporte además el del servicio para que la guarda compare.
+  export PUNTAJE_RIESGO_DSN="$DSN_CONFIABLE"
+  export DATABASE_URL="postgresql://api_login:...@<host>:5432/<base>"   # el del servicio
+  api/ml/.venv/bin/python api/ml/publicar.py --metricas
+  ```
+
+  - `--metricas` registra la auditoría en `public.metricas_modelo` **después**
+    del `COMMIT` de la evidencia, en su propia transacción. Es idempotente
+    (`ON CONFLICT (modelo, version_modelo, particion, umbral) DO NOTHING`):
+    repetir la corrida no duplica ni reescribe la fila, y el resumen informa
+    `metricas_registradas: false`. Sin la bandera (o con `--sin-metricas`, su
+    escapatoria explícita) el publicador no toca la auditoría.
+  - **La guarda: no se reutiliza la conexión del API.** Compara la **conexión**
+    —host normalizado, puerto, base y usuario—, no el texto ni el rol. Se niega
+    cuando los cuatro coinciden, que es el accidente de
+    `export PUNTAJE_RIESGO_DSN="$DATABASE_URL"` o copiar la cadena del servicio:
+    código `3`, el mensaje `el destino de PUNTAJE_RIESGO_DSN es la conexión del
+    API (DATABASE_URL: mismo host, puerto, base y usuario): la publicación exige
+    una conexión propia y no se escribió nada` y cero escrituras. El rechazo
+    ocurre **antes de conectar**: no se abre ningún socket. La **misma base con
+    otro rol sí se permite** —es lo que este paso hace, porque la separación de
+    privilegios es por rol (`APLICACION.md` §0.2) y porque el lector del API lee
+    `public.metricas_modelo` de esa misma base, no de otra—. `localhost`,
+    `127.0.0.1` y `::1` cuentan como el mismo host, y el esquema y el nombre de
+    la base se comparan sin distinguir mayúsculas.
+  - **Un destino que no se puede comparar se rechaza.** `service=<alias>`, un
+    host con varios destinos (`host=a,b`), o un DSN sin host, sin base o sin
+    usuario (libpq los resolvería con `PGHOST`/`PGDATABASE`/`PGUSER`) salen con
+    código `3` y el mensaje `no se puede comprobar que el destino de
+    PUNTAJE_RIESGO_DSN no sea la conexión del API (DATABASE_URL): declare host,
+    base y usuario explícitos, sin service= ni host múltiple; no se escribió
+    nada`. Un destino ilegible no es un permiso.
+  - **La guarda es inerte sin `DATABASE_URL`.** Si esa variable no está en la
+    terminal, no hay conexión del API con la que comparar y el paso no protege
+    nada; por eso el bloque de arriba la exporta junto con el DSN del lote. La
+    guarda no resuelve nombres ni abre sockets para comparar: compara cadenas.
+  - **Qué cambia para el llamador.** Antes de esa corrida,
+    `GET /api/v1/modelo/metricas` responde `404 NO_ENCONTRADO` con el sobre de
+    error de §4.3: la tabla está vacía y el servicio no inventa ceros. Después,
+    responde `200` con el último lote publicado —`version_modelo`, `umbral`,
+    `filas_*`, `f2_validacion`, `ap_validacion`, los conteos observados,
+    `calculado_en` y la bandera `puntajes_legibles`— y su `ETag`. Si la
+    migración falta (o la lectura falla), la ruta responde
+    `503 DEPENDENCIA_NO_DISPONIBLE`: un fallo de despliegue, nunca un `404`.
+  - Dependencias y entorno del publicador: `api/ml/README.md`. Comando y orden
+    completos del publicador, con la publicación del puntaje y su evidencia:
+    `api/datos/RIESGO.md` §6. Pasos del pipeline offline en conjunto:
+    `README.md` §9. `api/datos/GENERADOR.md` **no** es el lugar de estos
+    trabajos: describe el generador **vivo** de la simulación, no los lotes
+    offline.
+- `012_metricas_modelo.sql` tampoco obliga a que el lote offline abra la base
+  del API: **la auditoría se puede publicar como artefacto portable** y aplicarla
+  después con un comando propio del despliegue. Es el camino que usa un
+  despliegue en el que el lote se corre aparte (un portátil, CI, un Postgres
+  desechable) y **nadie** quiere que el publicador tenga la conexión de la base
+  viva:
+
+  ```bash
+  # 1) en el entorno del lote: publica contra SU almacén y emite el artefacto
+  export PUNTAJE_RIESGO_DSN="host=127.0.0.1 port=5432 dbname=latam_lote user=lote_offline"
+  api/ml/.venv/bin/python api/ml/publicar.py --metricas \
+      --exportar-destino /tmp/metricas_modelo.json
+
+  # 2) en el despliegue: el artefacto se aplica con su propio DSN
+  export METRICAS_MODELO_DSN="$DSN_CONFIABLE"   # el rol confiable del despliegue
+  api/.venv/bin/python api/ml/cargar_metricas.py --datos /tmp/metricas_modelo.json --seco
+  api/.venv/bin/python api/ml/cargar_metricas.py --datos /tmp/metricas_modelo.json
+  ```
+
+  - **El artefacto** (JSON, marca `metricas_modelo/1`) lleva solo los agregados
+    del lote: modelo, versión, umbral, partición, filas de las tres particiones,
+    F2 y AP de validación y los conteos **observados** de puntajes y evidencias.
+    No lleva ni un `equipaje_id`/`vuelo_id`, ni el instante del servidor
+    (`calculado_en` lo fija el servidor de destino) ni la bandera
+    `puntajes_legibles` (la calcula el lector del despliegue).
+  - **El DSN de la carga se declara**, no se adivina: se lee **solo** de
+    `METRICAS_MODELO_DSN`, nunca de `DATABASE_URL`, no hay bandera que lo acepte
+    y nunca se imprime. Sin esa variable el cargador sale con código `3` y **no**
+    escribe: no hay destino implícito.
+  - **Idempotente por la clave del lote.** `ON CONFLICT (modelo,
+    version_modelo, particion, umbral) DO NOTHING`: repetir la carga informa
+    `insertados: 0`, no reescribe `calculado_en` y deja el mismo estado. El
+    artefacto se valida completo **antes** de conectar; un archivo fuera de
+    contrato sale con código `2` y no deja fila ni carga parcial.
+  - **Cuál es la publicación vigente.** `calculado_en` lo fija el servidor al
+    insertar, así que la fila más reciente es el último lote **cargado**, y es la
+    que sirve `public.metricas_modelo_ultimas()` (ordena por `calculado_en desc,
+    metrica_id desc`). El resumen del cargador lo publica en `vigente` y en
+    `es_la_publicacion_vigente`: volver a cargar un lote anterior no lo vuelve a
+    fechar —no escribe nada— y el resumen lo dice. Este cargador no escribe
+    puntajes, no calcula métricas y no relaja la guarda del publicador.
+  - **Qué cambia para el llamador.** Nada cambia en la ruta: el cargador escribe
+    **una fila de auditoría**, no código ni configuración del servicio. Antes de
+    la carga, `GET /api/v1/modelo/metricas` responde `404 NO_ENCONTRADO` con el
+    sobre de error de §4.3; después responde `200` con el mismo `datos` de la
+    lista de arriba —incluido `calculado_en` del lote cargado y su `ETag`—. Entre
+    las dos respuestas no hay ningún comportamiento intermedio: el `404` antes,
+    las métricas después. Si la migración falta, la ruta sigue respondiendo
+    `503 DEPENDENCIA_NO_DISPONIBLE` y el cargador falla cerrado nombrando
+    `012_metricas_modelo.sql`; nunca convierte un despliegue incompleto en un
+    «no hay métricas».
+  - Contrato del artefacto y del cargador: `api/datos/RIESGO.md` §8 y
+    `api/ml/README.md`. Los conteos del artefacto son los que el lote observó en
+    **su** almacén: la bandera `puntajes_legibles` del despliegue se calcula allí
+    y puede seguir en `false` aunque el lote declare puntajes publicados.
 - `013_perfil_vuelo.sql` no carga perfiles: `interno.perfil_vuelo` nace vacía y
   la llena el cargador offline desde el CSV que exporta `api/ml/kmeans.py
   --exportar-destino`:
@@ -182,22 +289,32 @@ desplegado con la base aplicada y el catálogo sin cargar responde el fallo de
 carga documental en la primera consulta al Copiloto; no hay caída silenciosa al
 archivo. Se carga con `api/datos/cargar_documentos.py --directorio datasets`
 (`APLICACION.md` §3.2), que es idempotente.
-- La ruta del archivo sigue siendo la misma que resolvía el código antes
-(`api/app/routers/copiloto.py::RUTA_BASE_CONOCIMIENTO`, `parents[3]` desde
-`/app/api/app` ⇒ `/app/datasets/agentes/base_conocimiento.json`), así que la
-relación de directorios entre servicio, pruebas e imagen no cambia.
-- El chequeo directo sobre la imagen construida, **sin** base (lee el archivo):
+- La ruta del archivo por omisión no cambia, pero la resuelve el lector:
+`api/app/servicios/documentos.py::RUTA_CATALOGO_POR_OMISION` (`parents[3]` desde
+`/app/api/app` ⇒ `/app/datasets/agentes/base_conocimiento.json`). El router la
+vuelve a publicar como alias en
+`api/app/routers/copiloto.py::RUTA_BASE_CONOCIMIENTO`, así que la relación de
+directorios entre servicio, pruebas e imagen no cambia.
+- El chequeo directo sobre la imagen construida, **sin** base. La firma vigente
+no toma ruta: `cargar_base_conocimiento()` lee el almacén cuando el proceso tiene
+`DATABASE_URL` y cae al archivo versionado por omisión cuando no lo tiene. Forzar
+un archivo concreto es cosa de `cargar_base_conocimiento_archivo(ruta)`:
 
 ```bash
 docker run --rm --entrypoint python latam-equipaje-api -c "
 from app.routers.copiloto import RUTA_BASE_CONOCIMIENTO as R
-from app.servicios.documentos import cargar_base_conocimiento as c
-b = c(R); print(R, b.origen, len(b.documentos))"
+from app.servicios.documentos import (
+    cargar_base_conocimiento as c,
+    cargar_base_conocimiento_archivo as a,
+)
+b = c(); print(R, b.origen, len(b.documentos))
+print(a(R).origen)"
 # /app/datasets/agentes/base_conocimiento.json archivo 8
+# archivo
 ```
 
-Con `DATABASE_URL` en el entorno del contenedor, la misma llamada devuelve
-`origen` `almacen` y **no** toca el archivo: es el camino del despliegue real.
+Con `DATABASE_URL` en el entorno del contenedor, `c()` devuelve `origen`
+`almacen` y **no** toca el archivo: es el camino del despliegue real.
 
 **La imagen no lleva credenciales.** No hay `ARG`, `ENV` ni `COPY` con
 `DATABASE_URL`, claves de Supabase, `OPENCODE_GO_API_KEY` ni tokens: todas

@@ -1,0 +1,78 @@
+{
+  "nombre": "LATAM Equipaje - Base de conocimientos",
+  "version": "1.1",
+  "tipo": "DEMOSTRATIVA",
+  "descripcion": "Contenido de prueba para el agente Copiloto de Equipaje.",
+  "documentos": [
+    {
+      "id": "DOC-001",
+      "categoria": "seguimiento",
+      "pregunta": "¿Cómo consultar mi equipaje?",
+      "respuesta": "En Mi equipaje, escribe el código de la etiqueta de demostración y envía la consulta. El Copiloto mostrará el último escaneo confirmado con su aeropuerto y hora. Si no hay un evento disponible, revisa el código y vuelve a consultar."
+    },
+    {
+      "id": "DOC-002",
+      "categoria": "escaneo",
+      "pregunta": "¿Qué significa un escaneo faltante?",
+      "respuesta": "Falta una lectura confirmada en un punto en el que se esperaba un registro. Revisa cuál fue el último escaneo disponible y a qué hora ocurrió. Con ese dato todavía no se puede determinar dónde está la maleta ni confirmar una pérdida."
+    },
+    {
+      "id": "DOC-003",
+      "categoria": "incidencias",
+      "pregunta": "¿Qué hago si mi maleta no aparece?",
+      "respuesta": "Si sigues en el aeropuerto, acércate al equipo de LATAM antes de salir de la zona de retiro. El personal puede darte acceso a Report My Bag para iniciar la búsqueda. Si ya saliste, usa el WhatsApp indicado en el Centro de Ayuda de LATAM. Conserva tu etiqueta de equipaje para identificar la maleta.",
+      "preguntas_alternativas": [
+        "La cinta se detuvo y mi maleta no salió",
+        "Ya salí del aeropuerto y no recogí mi equipaje",
+        "¿Cómo abro un reporte por equipaje no recibido?"
+      ],
+      "fuente_url": "https://www.latamairlines.com/pe/es/centro-ayuda/preguntas/equipaje/problemas/equipaje-no-llego"
+    },
+    {
+      "id": "DOC-004",
+      "categoria": "alertas",
+      "pregunta": "¿Qué significa una alerta?",
+      "respuesta": "Un aviso señala que hay una situación del seguimiento pendiente de revisión. Consulta el último estado confirmado de tu maleta. Si necesitas confirmar una incidencia, solicita ayuda al personal de la aerolínea."
+    },
+    {
+      "id": "DOC-005",
+      "categoria": "atencion",
+      "pregunta": "¿Cuándo interviene una persona?",
+      "respuesta": "Solicita atención humana cuando necesites verificar una incidencia o formalizar un reporte. Si sigues en el aeropuerto, busca al personal de la aerolínea. Si ya abriste un reporte, ten a mano su código al solicitar ayuda por los canales oficiales."
+    },
+    {
+      "id": "DOC-006",
+      "categoria": "seguimiento",
+      "pregunta": "¿Qué diferencia hay entre descarga confirmada e ingreso a faja?",
+      "respuesta": "Descarga confirmada indica que la maleta fue retirada del avión en destino. Ingreso a faja indica que se registró su entrada a la cinta de retiro. Si solo figura la descarga, todavía no hay confirmación de entrada a la cinta. Consulta las pantallas de llegadas para ubicar la faja que corresponde a tu vuelo.",
+      "preguntas_alternativas": [
+        "Dice que mi maleta fue descargada, ¿ya puedo recogerla?",
+        "¿Qué significa que mi equipaje ingresó a la cinta?",
+        "¿Descarga confirmada significa que la maleta ya está en la faja?"
+      ]
+    },
+    {
+      "id": "DOC-007",
+      "categoria": "seguimiento",
+      "pregunta": "¿Qué indica la hora del último escaneo y cómo se actualiza?",
+      "respuesta": "La hora indica cuándo ocurrió el último escaneo confirmado que se muestra. La pantalla refleja ese registro y se actualiza cuando hay un nuevo evento confirmado disponible. Consulta nuevamente para revisar si apareció otro evento.",
+      "preguntas_alternativas": [
+        "¿La ubicación se actualiza en vivo?",
+        "¿El seguimiento es en tiempo real?",
+        "¿Qué representa la hora que aparece en el seguimiento?"
+      ]
+    },
+    {
+      "id": "DOC-008",
+      "categoria": "incidencias",
+      "pregunta": "¿Cómo hago seguimiento a un reporte de equipaje que ya abrí?",
+      "respuesta": "Si ya abriste un reporte en Report My Bag, puedes consultar cómo va con tu apellido y el código del formulario, siguiendo el acceso indicado en el Centro de Ayuda de LATAM. Ese código identifica tu reporte. Tenlo a mano si necesitas contactar al equipo de equipaje.",
+      "preguntas_alternativas": [
+        "Ya tengo un reporte abierto, ¿cómo lo reviso?",
+        "¿Dónde consulto el avance de mi reclamo de equipaje?",
+        "¿Cómo uso el código de Report My Bag?"
+      ],
+      "fuente_url": "https://www.latamairlines.com/pe/es/centro-ayuda/preguntas/equipaje/problemas/equipaje-no-llego"
+    }
+  ]
+}

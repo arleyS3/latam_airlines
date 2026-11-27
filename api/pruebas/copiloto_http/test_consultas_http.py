@@ -234,10 +234,10 @@ def setUpModule() -> None:  # noqa: N802 (API de unittest)
     global _PG, _ERROR_ARRANQUE, CLAVES, DOCUMENTOS
     if TestClient is None:  # pragma: no cover - sin dependencias
         raise unittest.SkipTest(MOTIVO_OMISION)
-    from app.servicios.documentos import cargar_base_conocimiento
+    from app.servicios.documentos import cargar_base_conocimiento_archivo
 
     CLAVES = soporte.autenticacion.Claves()
-    base = cargar_base_conocimiento(
+    base = cargar_base_conocimiento_archivo(
         RAIZ_API.parent / "datasets" / "agentes" / "base_conocimiento.json"
     )
     DOCUMENTOS = set(base.documentos)

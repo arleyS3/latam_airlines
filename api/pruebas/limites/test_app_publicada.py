@@ -4,7 +4,7 @@
 La decisión pura vive en ``app/seguridad/limites.py`` y el adaptador FastAPI en
 ``app/seguridad/limites_http.py``; esta suite fija el **cableado publicado**:
 
-- ``app.main.crear_app`` sirve las nueve rutas protegidas del corte más la salud
+- ``app.main.crear_app`` sirve las diez rutas protegidas del corte más la salud
   pública, y el OpenAPI solo gana las respuestas ``429`` documentadas de cada
   ruta protegida: la salud sigue sin límite y sin esquema de seguridad;
 - toda ruta protegida responde ``401 NO_AUTENTICADO`` sin token **antes** de
@@ -111,8 +111,10 @@ RUTA_SIMULACION = f"{PREFIJO}/simulacion/avanzar"
 RUTA_METRICAS = f"{PREFIJO}/modelo/metricas"
 #: Perfil retrospectivo por vuelo (T26): lectura del lote K-Means, sin riesgo.
 RUTA_PERFIL = f"{PREFIJO}/vuelos/{{vuelo_id}}/perfil"
+#: Agregado de decisiones del panel (T3): lectura acotada, sin filas.
+RUTA_PANEL = f"{PREFIJO}/panel/decisiones"
 
-#: Las nueve rutas protegidas del corte (§5) más el healthcheck público (§4).
+#: Las diez rutas protegidas del corte (§5) más el healthcheck público (§4).
 RUTAS_PROTEGIDAS = (
     RUTA_ESTADO,
     RUTA_LISTA,
@@ -123,6 +125,7 @@ RUTAS_PROTEGIDAS = (
     RUTA_SIMULACION,
     RUTA_METRICAS,
     RUTA_PERFIL,
+    RUTA_PANEL,
 )
 RUTAS_PUBLICADAS = {RUTA_SALUD, *RUTAS_PROTEGIDAS}
 #: ``meta.recurso`` de cada ruta (§4.2).
@@ -137,6 +140,7 @@ RECURSOS_ESPERADOS = {
     RUTA_SIMULACION: "simulacion.avanzar",
     RUTA_METRICAS: "modelo.metricas",
     RUTA_PERFIL: "vuelos.perfil",
+    RUTA_PANEL: "panel.decisiones",
 }
 #: Rutas que cobran el cubo compartido de lectura (§8).
 RUTAS_LECTURA = (
@@ -147,6 +151,7 @@ RUTAS_LECTURA = (
     RUTA_RUTA,
     RUTA_METRICAS,
     RUTA_PERFIL,
+    RUTA_PANEL,
 )
 #: Estado esperado de cada lectura del escenario (detalle y decisión no existen).
 ESTADOS_LECTURA = {
@@ -163,6 +168,10 @@ ESTADOS_LECTURA = {
     # Lo mismo con ``013_perfil_vuelo.sql``: sin el lector del perfil la ruta
     # responde ``503``, nunca un perfil inventado.
     RUTA_PERFIL: 503,
+    # El escenario del Copiloto no aplica ``011_decision_alerta.sql``: sin la
+    # tabla de decisiones el panel agrega cero filas y responde ``200`` con
+    # conteos en cero, nunca un ``404`` ni un cuerpo a medias.
+    RUTA_PANEL: 200,
 }
 
 #: Ruta materializada de la lectura con parámetros.
@@ -386,9 +395,9 @@ class Base(unittest.TestCase):
 
 @unittest.skipUnless(TestClient is not None, MOTIVO_OMISION)
 class ContratoPublicado(Base):
-    """El servicio publicado anuncia las nueve rutas y documenta sus 429."""
+    """El servicio publicado anuncia las diez rutas y documenta sus 429."""
 
-    def test_la_app_real_publica_nueve_rutas_protegidas_y_la_salud(self) -> None:
+    def test_la_app_real_publica_diez_rutas_protegidas_y_la_salud(self) -> None:
         publicada = TestClient(crear_app())
 
         rutas = publicada.get(f"{PREFIJO}/openapi.json").json()["paths"]

@@ -30,17 +30,35 @@
 -- etiqueta es por maleta, que es la unidad que el generador fabrica, y `jsonb`
 -- guarda exactamente lo que el generador decidió sin inventar campos con una
 -- semántica que el generador no tenga. La forma escrita está documentada en
--- `api/datos/GENERADOR.md` §14: `vuelo_id`, `origen`, `destino`, `ciclo` (las
--- seis lecturas del ciclo canónico, en orden, con instante, nodo y aeropuerto) e
--- `incidencia` (`null` o la incidencia fabricada con su identificador, su tipo y
--- su instante de reporte).
+-- `api/datos/GENERADOR.md` §14: `fuente` (procedencia), `vuelo_id`, `origen`,
+-- `destino`, `ciclo` (las seis lecturas del ciclo canónico, en orden, con
+-- instante, nodo y aeropuerto) e `incidencia` (`null` o la incidencia fabricada
+-- con su identificador, su tipo y su instante de reporte).
+--
+-- Decisión 3 · qué pasa con lo que ya se fabricó antes de esta migración. La
+-- base del piloto generó con `015`, así que al aplicar `018` sus maletas ya
+-- existen y nadie las etiquetó: la verdad no puede quedar vacía para ellas, y
+-- fallar cerrado dejaría la migración inaplicable en la base viva. Esta
+-- migración **rellena** la verdad de las maletas `GENERADOR` que no la tengan, a
+-- partir de los hechos guardados (`public.equipaje`, `public.vuelo`,
+-- `public.evento_escaneo` y `public.incidencia`), y marca esas filas con
+-- `fuente = 'RECONSTRUCCION'` para no confundirlas nunca con las que el
+-- generador registró en vivo (`fuente = 'GENERADOR'`). Las dos clases no son
+-- equivalentes: el registro vivo es un diario de fabricación escrito en la misma
+-- transacción que el hecho; la reconstrucción es una **lectura** de los hechos
+-- guardados y solo puede ser tan correcta como esos hechos, y no conoce el
+-- instante de fabricación. `api/datos/GENERADOR.md` §14.1 fija el alcance y el
+-- coste de esa diferencia.
 --
 -- La verdad se escribe **dentro de la transacción que fabrica el hecho** y desde
 -- las mismas variables con las que el generador inserta el vuelo, el ciclo y la
 -- incidencia; no hay un cargador que la re-derive después ni un trigger que la
 -- observe. Si la transacción revierte no quedan hechos sin verdad ni verdad sin
 -- hecho, y una maleta sin incidencia fabricada declara `incidencia: null` en
--- lugar de heredar la de la maleta anterior.
+-- lugar de heredar la de la maleta anterior. El único camino que puede quedar
+-- sin recorrer es el de una maleta insertada **a mano** con la marca
+-- `GENERADOR`: no hay clave foránea de la verdad a `public.equipaje`, así que
+-- «no hay verdad sin hecho» está garantizado por el camino y no por el esquema.
 --
 -- Advertencia para el futuro: cualquier migración posterior que reemplace
 -- `public.avanzar_simulacion_generador(...)` tiene que conservar el bloque 6e, o
@@ -48,9 +66,10 @@
 -- comprueba (una verdad por maleta fabricada y acuerdo con los hechos).
 --
 -- Se aplica una sola vez por base, **después de `015_detector_alertas.sql`**, en
--- una única transacción. No crea tablas, columnas ni índices: reaplicarla es
--- seguro, solo reemplaza la función y repite revoques y concesiones. No depende
--- de `016_nombre_zona.sql`, que no toca la generación.
+-- una única transacción. No crea tablas, columnas ni índices (ni siquiera para el
+-- backfill: es un `insert … select`): reaplicarla es seguro, solo reemplaza la
+-- función, repite el relleno idempotente y las concesiones. No depende de
+-- `016_nombre_zona.sql`, que no toca la generación.
 --
 -- Uso local (nunca contra una base viva desde este repositorio):
 --   psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/018_verdad_simulacion.sql
@@ -488,6 +507,7 @@ begin
                     values (
                         v_equipaje_id,
                         jsonb_build_object(
+                            'fuente',   'GENERADOR',
                             'vuelo_id', v_vuelo_id,
                             'origen',   v_origen,
                             'destino',  v_destino,
@@ -564,10 +584,74 @@ comment on function public.avanzar_simulacion_generador(
     'Única ruta de generación viva: delega el reloj de demostración en public.avanzar_simulacion y materializa como mucho 24 h de franjas de 5 minutos, marcando los huecos. No crea casos ni alertas: los deriva public.detectar_alertas(). Escribe en interno.verdad_simulacion la etiqueta de cada maleta que fabrica (forma en api/datos/GENERADOR.md §14), en la misma transacción que el hecho.';
 
 comment on column interno.verdad_simulacion.verdad is
-    'Lo que el generador fabricó para la maleta: vuelo_id, origen, destino, ciclo (seis lecturas canónicas con instante, nodo y aeropuerto) e incidencia (null o incidencia simulada). Escribe public.avanzar_simulacion_generador; responde si una alerta derivada corresponde a una incidencia simulada o es un falso positivo.';
+    'Lo que el generador fabricó para la maleta: fuente (GENERADOR = registro vivo, RECONSTRUCCION = backfill de 018), vuelo_id, origen, destino, ciclo (seis lecturas canónicas con instante, nodo y aeropuerto) e incidencia (null o incidencia simulada). Escribe public.avanzar_simulacion_generador o el backfill de 018; responde si una alerta derivada corresponde a una incidencia simulada o es un falso positivo.';
 
 -- ---------------------------------------------------------------------------
--- 2. ACL explícita y mínimo privilegio (el objeto conserva su identidad al
+-- 2. Verdad de lo que ya se fabricó antes de esta migración (backfill)
+-- ---------------------------------------------------------------------------
+-- La base del piloto generó con `015`: al aplicar `018` sus maletas ya existen y
+-- nadie las etiquetó. Esta sentencia las rotula leyendo los hechos guardados y
+-- **solo** los hechos guardados:
+--
+--   · `vuelo_id` y los dos aeropuertos, del equipaje y de su vuelo;
+--   · `ciclo`, de las filas de `public.evento_escaneo` de la maleta, ordenadas
+--     por `(fecha_hora_utc, evento_id)` —el generador fabrica instantes
+--     estrictamente crecientes, así que la lectura reproduce el orden canónico;
+--     una maleta con menos de seis lecturas reconstruye las que hay—;
+--   · `incidencia`, de la fila de `public.incidencia` marcada `GENERADOR`, o
+--     `null` cuando no hay ninguna.
+--
+-- Lo que **no** puede conocer queda fuera, no se inventa: no sabe el instante de
+-- fabricación (no hay campo para él y `generado_en` pasa a ser el instante de
+-- esta fila, no el del hecho), no distingue «nunca se fabricó una incidencia» de
+-- «se borró después» (ambos se leen como `null`) y no distingue el orden de
+-- fabricación del orden almacenado. Por eso la fila se marca
+-- `fuente = 'RECONSTRUCCION'`: es una lectura de los hechos, no un diario de
+-- fabricación, y vale exactamente lo que valgan `evento_escaneo` e `incidencia`.
+--
+-- Es idempotente y no pisa nada: `on conflict (equipaje_id) do nothing` respeta
+-- la verdad que el generador ya escribió en vivo, la de la semilla y el canario
+-- de las pruebas. En una base sin operación previa selecciona cero filas.
+insert into interno.verdad_simulacion (equipaje_id, verdad)
+select e.equipaje_id,
+       jsonb_build_object(
+           'fuente',   'RECONSTRUCCION',
+           'vuelo_id', e.vuelo_id,
+           'origen',   v.origen,
+           'destino',  v.destino,
+           'ciclo', coalesce(
+               (select jsonb_agg(jsonb_build_object(
+                           'tipo_evento',  ev.tipo_evento,
+                           'instante_utc', to_char(
+                               ev.fecha_hora_utc at time zone 'UTC',
+                               'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+                           'nodo_id',      ev.nodo_id,
+                           'aeropuerto',   ev.aeropuerto)
+                       order by ev.fecha_hora_utc, ev.evento_id)
+                  from public.evento_escaneo ev
+                 where ev.equipaje_id = e.equipaje_id),
+               '[]'::jsonb),
+           'incidencia', coalesce(
+               (select jsonb_build_object(
+                           'incidencia_id',   i.incidencia_id,
+                           'tipo_incidencia', i.tipo_incidencia,
+                           'fecha_reporte_utc', to_char(
+                               i.fecha_reporte_utc at time zone 'UTC',
+                               'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+                  from public.incidencia i
+                 where i.equipaje_id = e.equipaje_id
+                   and i.origen_generacion = 'GENERADOR'
+                 order by i.incidencia_id
+                 limit 1),
+               'null'::jsonb)
+       )
+  from public.equipaje e
+  join public.vuelo v on v.vuelo_id = e.vuelo_id
+ where e.origen_generacion = 'GENERADOR'
+on conflict (equipaje_id) do nothing;
+
+-- ---------------------------------------------------------------------------
+-- 3. ACL explícita y mínimo privilegio (el objeto conserva su identidad al
 --    reemplazarse, así que los privilegios se repiten para no depender de ello)
 -- ---------------------------------------------------------------------------
 -- Igual que 002, 003, 004, 010 y 015: se revoca sobre este objeto concreto, sin

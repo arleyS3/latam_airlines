@@ -11,13 +11,19 @@
 #
 #     docker build -f api/Dockerfile -t latam-equipaje-api .
 #
-# La ruta del JSON no se elige aquí: `api/app/routers/copiloto.py`
-# (`RUTA_BASE_CONOCIMIENTO`) la resuelve como `Path(__file__).parents[3] /
-# "datasets" / "agentes" / "base_conocimiento.json"`. Con la app en
-# `/app/api/app`, `parents[3]` es `/app`, así que el archivo tiene que quedar en
+# La ruta del JSON no se elige aquí: el lector la resuelve en
+# `api/app/servicios/documentos.py` como constante propia
+# (`RUTA_CATALOGO_POR_OMISION` = `Path(__file__).resolve().parents[3] /
+# "datasets" / "agentes" / "base_conocimiento.json"`), y
+# `api/app/routers/copiloto.py` solo la republica como alias
+# (`RUTA_BASE_CONOCIMIENTO`). Con la app en `/app/api/app`, `parents[3]` es
+# `/app`, así que el archivo tiene que quedar en
 # `/app/datasets/agentes/base_conocimiento.json` — exactamente lo que copia la
-# etapa `servicio` más abajo. Mover o renombrar esa copia rompe el Copiloto con
-# un fallo de carga en la primera consulta, no al arrancar.
+# etapa `servicio` más abajo. Mover o renombrar esa copia rompe el Copiloto en
+# cualquier proceso sin `DATABASE_URL` (pruebas unitarias y capa pura del
+# evaluador) con un fallo de carga en la primera consulta, no al arrancar; con
+# almacén configurado el catálogo se lee de `public.documento_conocimiento` y
+# este archivo no se abre.
 
 # ---------------------------------------------------------------------------
 # Etapa 1 · constructor: resuelve e instala las dependencias de ejecución.
@@ -75,7 +81,9 @@ RUN groupadd --gid 10001 servicio \
 COPY --from=constructor /instalado /usr/local
 
 # Layout del servicio: <raíz>/api/app y <raíz>/datasets/agentes/…, la misma
-# relación de la que depende `RUTA_BASE_CONOCIMIENTO` (ver cabecera).
+# relación de la que depende `RUTA_CATALOGO_POR_OMISION` del lector
+# (`app.servicios.documentos`; el router la republica como
+# `RUTA_BASE_CONOCIMIENTO`, ver cabecera).
 WORKDIR /app/api
 COPY api/app /app/api/app
 COPY datasets/agentes/base_conocimiento.json /app/datasets/agentes/base_conocimiento.json

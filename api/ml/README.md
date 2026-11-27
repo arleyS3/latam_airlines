@@ -5,7 +5,8 @@ Dos piezas del mismo corte, con responsabilidades separadas:
 | Archivo | Qué hace | Escribe |
 |---|---|---|
 | `api/ml/riesgo.py` | Reproduce el modelo y emite **solo** un informe JSON de agregados por `stdout`. Su informe no materializa nada y no expone puntajes por fila. | Nada |
-| `api/ml/publicar.py` | Lote **offline** que convierte ese protocolo en filas de `public.puntaje_riesgo` y en su evidencia de publicación, en dos transacciones, e imprime un resumen agregado. | Sí, solo con DSN explícito |
+| `api/ml/publicar.py` | Lote **offline** que convierte ese protocolo en filas de `public.puntaje_riesgo` y en su evidencia de publicación, en dos transacciones, e imprime un resumen agregado. Con `--exportar-destino` emite además el artefacto portable de la auditoría. | Sí, solo con DSN explícito |
+| `api/ml/cargar_metricas.py` | Aplica al despliegue el artefacto portable que exporta `publicar.py --exportar-destino`: valida el archivo completo y lo inserta en `public.metricas_modelo` en una transacción e idempotente. | Sí, solo con `METRICAS_MODELO_DSN` |
 
 Ambas cubren `S7` (variante `riesgo` del detalle de alerta) y el límite de `S8`
 para `T16`. La ruta que consumirá el puntaje sigue en su propia unidad; el
@@ -94,8 +95,11 @@ El informe tiene esta forma (agregados, sin datos personales ni etiquetas):
 
 ## Guardas de este corte
 
-- No escribe archivos: ni blobs de modelo, ni volcados de puntajes, ni CSV
-  derivados. Todo el estado del lote vive en memoria.
+- No escribe archivos salvo el **artefacto portable** que se pide de forma
+  explícita con `--exportar-destino` (ver «Artefacto portable y cargador del
+  despliegue»): un JSON con los agregados del lote, nunca puntajes por fila.
+  Sin esa bandera no se escribe ningún archivo y todo el estado del lote vive en
+  memoria.
 - No lee `notebooks/verdad_simulacion.csv` ni ninguna otra fuente de etiquetas
   que no sea `ml_features.csv`.
 - No ejecuta celdas del cuaderno, no importa el cuaderno y no toca red, base de
@@ -111,8 +115,21 @@ El informe tiene esta forma (agregados, sin datos personales ni etiquetas):
 Convierte el lote del modelo en evidencia publicable, sin inventar
 disponibilidad. El DSN del destino se toma **solo** de la variable de entorno
 `PUNTAJE_RIESGO_DSN`: no existe bandera que lo acepte, nunca se imprime y los
-errores se sanean. Apunte a un Postgres local desechable, **nunca** a la base
-viva del API.
+errores se sanean.
+
+La regla es **no reutilizar la conexión del API**: la CLI se niega cuando el
+destino tiene el mismo host normalizado, puerto, base y usuario que
+`DATABASE_URL` (el accidente de `export PUNTAJE_RIESGO_DSN="$DATABASE_URL"`), y
+**permite la misma base con un rol propio** —es el flujo de
+`api/datos/APLICACION.md` §3.3, porque la separación de privilegios es por rol y
+`public.metricas_modelo` se lee de la base del servicio—. Un destino que no se
+puede comparar también se niega, nombrando el motivo: `service=` o
+`PGSERVICE`/`PGSERVICEFILE` en el entorno, `host` y `hostaddr` que no son el
+mismo servidor, un campo con varios valores, un host que parece numérico y no es
+una IPv4 válida, o un campo omitido que libpq completaría con
+`PGHOST`/`PGPORT`/`PGDATABASE`/`PGUSER`. Sin `DATABASE_URL` en la terminal la
+guarda queda **inerte**. El comando y el orden de las transacciones están en
+`api/datos/DESPLIEGUE.md` §2.
 
 ```bash
 # 1) plan sin conexión: calcula el lote y no escribe nada
@@ -157,9 +174,16 @@ api/ml/.venv/bin/python api/ml/publicar.py
   "evidencias_registradas": 1508,
   "evidencias_existentes": 0,
   "alertas_con_lectura": 0,
-  "escrituras": 2
+  "escrituras": 2,
+  "metricas": null,
+  "metricas_registradas": null,
+  "artefacto": null
 }
 ```
+
+`metricas`, `metricas_registradas` y `artefacto` quedan en `null` cuando no se
+pidieron `--metricas` ni `--exportar-destino`; `escrituras` cuenta **solo**
+escrituras en la base (el artefacto es un archivo, no una escritura).
 
 `alertas_con_lectura` cuenta las alertas que hoy podrían recibir la variante
 `disponible: true` con las guardas de datos del lector acotado (par exacto,
@@ -202,6 +226,58 @@ históricos en solo lectura y verifica: doble corrida idempotente, evidencia
 tablas, nada publicado fuera de la partición de prueba, la variante
 `disponible: true` solo para una alerta sintética con fecha igual o posterior a
 `observado_en`, y que las 30 alertas históricas de la semilla siguen en `NULL`.
+
+### Artefacto portable y cargador del despliegue (`api/ml/cargar_metricas.py`, T4)
+
+El publicador no reutiliza la conexión del API (§ guardas) y el despliegue
+necesita publicar la auditoría del modelo en `public.metricas_modelo`. Para que
+el lote pueda quedarse en su entorno —un portátil, CI, un Postgres desechable— y
+el despliegue recibir solo el resultado, el corte se parte en dos, igual que
+`kmeans.py --exportar-destino` + `cargar_perfiles.py`:
+
+```bash
+# 1) en el entorno del lote: publica contra su almacén y emite el artefacto
+api/ml/.venv/bin/python api/ml/publicar.py --metricas \
+    --exportar-destino /tmp/metricas_modelo.json
+
+# 2) en el despliegue: el cargador solo necesita la biblioteca estándar y psycopg 3
+api/.venv/bin/python api/ml/cargar_metricas.py --datos /tmp/metricas_modelo.json --seco
+export METRICAS_MODELO_DSN="host=127.0.0.1 port=5432 dbname=latam_local user=lote_offline"
+api/.venv/bin/python api/ml/cargar_metricas.py --datos /tmp/metricas_modelo.json
+```
+
+**Contrato del artefacto** (JSON, marca `metricas_modelo/1`): las columnas de
+`012_metricas_modelo.sql` que el lote puede declarar —`modelo`,
+`version_modelo`, `umbral`, `particion`, `filas_entrenamiento`,
+`filas_validacion`, `filas_prueba`, `f2_validacion`, `ap_validacion`,
+`puntajes_publicados`, `evidencias_registradas`— y nada más. No lleva
+`calculado_en` (lo fija el servidor de destino), ni `puntajes_legibles` (lo
+calcula su lector), ni un solo `equipaje_id`/`vuelo_id`: solo agregados.
+`--exportar-destino` se niega a escribir dentro de `datasets/` y no sobrescribe
+un archivo existente sin `--forzar`; con `--seco` el publicador rechaza la
+bandera en vez de inventar los conteos que no observó.
+
+**Reglas del cargador:** el DSN se lee **solo** de `METRICAS_MODELO_DSN` —nunca
+de `DATABASE_URL`, no hay bandera que lo acepte y nunca se imprime—; el
+artefacto se valida **completo** antes de conectar (claves exactas, catálogos,
+versión, umbral finito, F2/AP en `[0, 1]`, filas positivas, evidencias ≤
+puntajes) y una sola comprobación fallida lo detiene con código `2` sin escribir;
+la carga es **una** transacción con `ON CONFLICT (modelo, version_modelo,
+particion, umbral) DO NOTHING`, así que repetirla informa `insertados: 0` y no
+reescribe `calculado_en`; el resumen publica la publicación **vigente**
+(`vigente`, `es_la_publicacion_vigente`), que es la que sirve
+`public.metricas_modelo_ultimas()`. Si el destino no tiene `012`, sale con
+código `3` nombrando la migración. El cargador no calcula métricas, no lee
+puntajes y no fabrica disponibilidad.
+
+Códigos de salida del cargador: `0` resumen emitido; `2` artefacto malformado o
+uso inválido (incluye un archivo dentro de `datasets/`); `3` entorno o base.
+
+Pruebas (necesitan `psycopg` 3 y el Postgres 16 desechable del arnés):
+
+```bash
+api/.venv/bin/python -m unittest discover -s api/pruebas/ml -p "test_cargar_metricas.py" -v
+```
 
 ## Diferido (fuera de este corte)
 

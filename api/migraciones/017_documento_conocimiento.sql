@@ -61,15 +61,23 @@
 --      archivo.
 --    · `preguntas_alternativas` y `alias` son `text[]` no nulos (vacío cuando
 --      no hay) porque el corpus de §6.2 se recorre sin ramas por nulos.
---    · Las filas **no** se borran por el cargador: un documento retirado del
---      archivo se detecta con `cargar_documentos.py --verificar` y retirarlo es
---      una decisión explícita, no un efecto de una recarga.
+--    · Las filas no se borran solas: el cargador **no** elimina nada por
+--      omisión. `cargar_documentos.py --reparar` es la única vía que retira las
+--      filas que el archivo ya no contiene, es explícita y opt-in, y ocurre en
+--      una sola transacción. Por eso el rol confiable recibe `DELETE` sobre
+--      esta tabla y `api_app` no (punto 5).
 --
 -- 3. `public.documentos_conocimiento()`: la única lectura
 --
 --    `SECURITY DEFINER` con `search_path = pg_catalog` y objetos calificados,
 --    igual que `metricas_modelo_ultimas()` (012), `perfil_vuelo_de(text)` (013)
---    y `seguridad.nombre_zona(text, text)` (016). Devuelve el catálogo con la
+--    y `seguridad.nombre_zona(text, text)` (016). Ejecuta como el **dueño de
+--    las tablas** (el rol que aplica este archivo), y las tablas tienen RLS
+--    activa pero **sin FORCE**: el dueño no evalúa políticas, así que la
+--    función ve el catálogo completo. Si esta migración se aplicara con un rol
+--    que no fuera dueño de las tablas, la función debería crearse (o cambiarse
+--    de dueño) con ese rol; de lo contrario dependería de privilegios ajenos.
+--    Devuelve el catálogo con la
 --    **misma forma que el archivo** (`nombre`, `version`, `tipo`,
 --    `descripcion` y `documentos[]` con `id`, `categoria`, `pregunta`,
 --    `respuesta`, `preguntas_alternativas`, `alias`, `fuente_url`), ordenado por
@@ -299,7 +307,10 @@ end
 $$;
 
 -- Cargador confiable (§8: migraciones e importadores). Escribe y actualiza el
--- catálogo; no lo borra y no necesita ejecutar el lector del API.
+-- catálogo, y con `--reparar` retira las filas que el archivo ya no contiene:
+-- por eso recibe `DELETE` sobre `documento_conocimiento` y solo sobre ella. No
+-- ejecuta la función del API (lee las tablas directamente, también en
+-- `--verificar`), así que no tiene `EXECUTE` sobre el lector.
 do $$
 begin
     if exists (select 1 from pg_roles where rolname = 'service_role') then
@@ -307,12 +318,13 @@ begin
         execute 'revoke all on public.documento_conocimiento from service_role';
         execute 'grant select, insert, update on public.base_conocimiento '
                 'to service_role';
-        execute 'grant select, insert, update on public.documento_conocimiento '
-                'to service_role';
+        -- `DELETE` habilitado a propósito: es la única capacidad adicional y
+        -- existe solo para `cargar_documentos.py --reparar`. `api_app`, `anon` y
+        -- `authenticated` no la reciben.
+        execute 'grant select, insert, update, delete on '
+                'public.documento_conocimiento to service_role';
         execute 'revoke all on function public.documentos_conocimiento() '
                 'from service_role';
-        execute 'grant execute on function public.documentos_conocimiento() '
-                'to service_role';
     end if;
 end
 $$;

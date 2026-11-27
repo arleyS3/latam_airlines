@@ -1,0 +1,16 @@
+# Dependencias locales del frontend: no se commitea ningún paquete.
+node_modules/
+
+# Compilado de Vite: se regenera con `npm run build`.
+dist/
+
+# Variables de entorno locales (incluido el token de prueba si se usa): nunca
+# se versionan. La plantilla versionada es `env.example` (sin punto inicial),
+# que sí se commitea.
+.env
+.env.*
+
+# `web/src/api/tipos.gen.ts` SÍ se versiona: es el contrato generado que la
+# revisión compara contra el OpenAPI (AGENT.md §4.4). Se regenera con
+# `api/.venv/bin/python api/scripts/exportar_openapi.py` y nunca se edita a
+# mano, así que aquí no hay ningún patrón que lo excluya.
