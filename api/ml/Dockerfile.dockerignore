@@ -1,0 +1,27 @@
+# Allowlist de contexto para la imagen del puntaje vivo (S2 · T3).
+#
+# Docker/BuildKit aplica este archivo **en lugar** del `.dockerignore` de la raíz
+# cuando se construye con `-f api/ml/Dockerfile` desde la raíz del repositorio
+# (archivo `<Dockerfile>.dockerignore` en el mismo directorio del Dockerfile).
+# Así el build del trabajo periódico recibe solo lo que necesita y el
+# `.dockerignore` del servicio del API —que excluye `api/ml/` y `datasets/`— no
+# se toca ni se relaja para la imagen del API.
+#
+# Regla: se excluye todo y se re-incluyen únicamente los módulos del lote y el
+# CSV histórico que `api/ml/riesgo.py` ajusta en memoria. No entran `.venv/`,
+# `__pycache__/`, pruebas, `Dockerfile`, `railway.toml`, `.env` ni ningún otro
+# archivo del repositorio. Si el trabajo necesita un módulo nuevo en
+# `api/ml/*.py`, ya queda cubierto por el patrón; un recurso de otra ruta exige
+# una línea explícita aquí (y su prueba de build).
+
+**
+!api
+!api/ml
+# Excluir de nuevo el contenido del directorio y habilitar solo lo necesario.
+api/ml/*
+!api/ml/*.py
+!api/ml/requisitos.txt
+!datasets
+!datasets/derivados
+datasets/derivados/*
+!datasets/derivados/ml_features.csv
