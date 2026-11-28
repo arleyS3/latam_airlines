@@ -98,7 +98,7 @@ ROLES: tuple[str, ...] = ("pasajero", "operador", "presentador")
 AEROPUERTOS: tuple[str, ...] = ("SCL", "LIM")
 
 #: Formato del path (§5.1).
-PATRON_CODIGO = re.compile(r"^BAG-\d{6}$")
+PATRON_CODIGO = re.compile(r"^BAG-(?:\d{6}|9\d{12})$")
 
 _SQL_ZONA = "select set_config('TimeZone', 'UTC', true)"
 _SQL_CLAIMS = "select set_config('request.jwt.claims', %s, true)"

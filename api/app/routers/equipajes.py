@@ -83,7 +83,7 @@ ORIGEN: Origen = "postgres"
 #: petición: es la del corte de datos del piloto.
 VERSION_DATOS = "semilla-2026-11-18"
 #: Formato del path (§5.1).
-PATRON_CODIGO = r"^BAG-\d{6}$"
+PATRON_CODIGO = r"^BAG-(?:\d{6}|9\d{12})$"
 #: Aviso fijo de la respuesta (§4.1): el sobre declara qué se está mostrando.
 AVISOS: tuple[Aviso, ...] = (
     Aviso(

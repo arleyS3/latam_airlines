@@ -168,7 +168,7 @@ SIN_CITA_MENSAJE = (
 #: separador entre ``BAG`` y los seis dígitos puede ser cualquier guion Unicode
 #: (o un espacio), porque el pasajero escribe el código a mano.
 PATRON_EQUIPAJE = re.compile(
-    r"\bBAG[\s\-\u02d7\u2010-\u2015\u2043\u2212\u30a0\ufe58\ufe63\uff0d]?(\d{6})\b",
+    r"\bBAG[\s\-\u02d7\u2010-\u2015\u2043\u2212\u30a0\ufe58\ufe63\uff0d]?(\d{6}|9\d{12})\b",
     re.IGNORECASE,
 )
 

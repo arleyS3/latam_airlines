@@ -54,7 +54,7 @@ TipoFuente = Literal["ESCANEO", "DOCUMENTO"]
 Modo = Literal["ESTRUCTURADO", "RESPALDO_ESTRUCTURADO", "CLASIFICADOR_EXTERNO"]
 
 #: Formato del código de equipaje (§4.2).
-PATRON_EQUIPAJE = re.compile(r"^BAG-\d{6}$")
+PATRON_EQUIPAJE = re.compile(r"^BAG-(?:\d{6}|9\d{12})$")
 
 
 class SolicitudConsulta(BaseModel):

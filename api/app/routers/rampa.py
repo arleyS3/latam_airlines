@@ -153,7 +153,7 @@ ORIGEN: Origen = "postgres"
 #: almacén y esta unidad no la inventa por petición.
 VERSION_DATOS = "semilla-2026-11-18"
 #: Formato del path del detalle y de la decisión (§4.2, §5.4).
-PATRON_ALERTA = r"^ALT-\d{5}$"
+PATRON_ALERTA = r"^ALT-(?:\d{5}|9\d{12})$"
 #: Formato del identificador de nodo del grafo (``SCL01``…``LIM07``, §6.1).
 PATRON_NODO = r"^[A-Z]{3}\d{2}$"
 #: Un cierre es un arco **dirigido** ``NODO_A>NODO_B`` (§6.1).

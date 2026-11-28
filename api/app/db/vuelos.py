@@ -78,7 +78,7 @@ CLAVES: tuple[str, ...] = (
     "calculado_en",
 )
 #: Formato de ``vuelo_id`` en el path y en el contrato (§4.2).
-PATRON_VUELO = re.compile(r"^VUE-\d{4}$")
+PATRON_VUELO = re.compile(r"^VUE-(?:\d{4}|9\d{10})$")
 #: Forma de ``calculado_en`` en el contrato (§4.2).
 PATRON_INSTANTE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 #: Formato del protocolo del lote (``kmeans++/…``; el ``+`` es del algoritmo).

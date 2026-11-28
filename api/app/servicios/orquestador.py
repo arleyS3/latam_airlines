@@ -153,7 +153,7 @@ MOTIVO_EQUIPAJE_DISTINTO = "equipaje_distinto"
 #: (``app/contrato/copiloto.py``) y el servicio la repite aquí, como ya hacen
 #: ``app/servicios/estado.py`` y ``app/servicios/rampa.py``, para que este módulo
 #: se pueda importar sin el contrato HTTP (y sin ``pydantic``).
-PATRON_EQUIPAJE = re.compile(r"^BAG-\d{6}$")
+PATRON_EQUIPAJE = re.compile(r"^BAG-(?:\d{6}|9\d{12})$")
 
 # ---------------------------------------------------------------------------
 # Seam de registro

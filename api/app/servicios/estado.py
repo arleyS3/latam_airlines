@@ -85,10 +85,10 @@ TIPOS_INCIDENCIA: tuple[str, ...] = ("NO_ENTREGADO_EN_PLAZO",)
 #: Catálogo cerrado de ``estado_incidencia`` derivado por la vista (§2).
 ESTADOS_INCIDENCIA: tuple[str, ...] = ("EN_INVESTIGACION", "RESUELTA")
 
-_PATRON_EQUIPAJE = re.compile(r"^BAG-\d{6}$")
-_PATRON_VUELO = re.compile(r"^VUE-\d{4}$")
-_PATRON_EVENTO = re.compile(r"^EVT-\d{7}$")
-_PATRON_INCIDENCIA = re.compile(r"^INC-\d{5}$")
+_PATRON_EQUIPAJE = re.compile(r"^BAG-(?:\d{6}|9\d{12})$")
+_PATRON_VUELO = re.compile(r"^VUE-(?:\d{4}|9\d{10})$")
+_PATRON_EVENTO = re.compile(r"^EVT-(?:\d{7}|9\d{13})$")
+_PATRON_INCIDENCIA = re.compile(r"^INC-(?:\d{5}|9\d{12})$")
 
 
 class ErrorProyeccion(ValueError):
