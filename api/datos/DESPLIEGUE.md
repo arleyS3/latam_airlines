@@ -96,6 +96,34 @@ siempre coincide con el orden de dependencia.
 | 14 | `014_operador_asignacion.sql` | Registro de operadores (`public.operador`), las columnas del reparto (`alerta.asignada_a`/`asignada_en`), el alta `public.registrar_operador(uuid, text, boolean)`, el despacho `public.asignar_alertas(integer)` y su activación `public.activar_cron_asignacion()`. Va **después de `008`** porque reutiliza `public.cron_identidad_confiable(text)`; **no agenda nada** al aplicarse. |
 | 15 | `015_detector_alertas.sql` | Detector derivado del flujo de eventos: reemplaza la entrada de generación de `010` (que deja de crear casos y alertas), instala `public.detectar_alertas()` con sus reglas, cupos 3/6 y deduplicación, más su activación `public.activar_cron_deteccion()`. Va **después de `010`** y de `011`; **no agenda nada** al aplicarse. |
 | 16 | `016_nombre_zona.sql` | `seguridad.nombre_zona(text, text)` (`security definer`: una fila por consulta, nunca el catálogo) para que el canal de pasajeros nombre la zona de su última lectura, con `EXECUTE` para `api_app` y revocada a `public`. Va **después de `002`** y, por posición en la cadena, **después de `015`**: se apoya en `seguridad.equipaje_visible(text)` y `seguridad.corte_utc()` de `002` y no usa objetos de `015`. |
+| 17 | `017_documento_conocimiento.sql` | Muda el catálogo del Copiloto a `public.documento_conocimiento` y su lectura acotada. |
+| 18 | `018_verdad_simulacion.sql` | Verdad del simulador: reemplaza `public.avanzar_simulacion_generador(...)` —la de `015`— para que escriba en `interno.verdad_simulacion` la etiqueta de cada maleta que fabrica, en la misma transacción que el hecho, y rellena con `fuente = 'RECONSTRUCCION'` la de las maletas ya fabricadas. **Va después de `015`** (falla cerrada con `LAT06` sin ella) y, por posición, al final: es el paso 18 del plan de `api/datos/aplicar_esquema.sh`. Reaplicarla es seguro. Ver `api/datos/GENERADOR.md` §14. |
+| 19 | `019_riesgo_simulacion.sql` | Puntaje vivo de la simulación (S2 · T3): procedencia `SIMULACION_VIVO`/`vivo`, candidatos acotados, publicador sin tiempos del llamador y lector del panel con la rama viva. Va **después de `004`, `005`, `007` y `010`** (reloj del generador) y, por posición, después de `018`. **No está en el plan del instalador**: se aplica como paso independiente (§2.1). Reaplicarla es seguro. Ver `api/datos/RIESGO.md` §9. |
+
+### 2.1 Aplicar `019` mientras el instalador no la incluye
+
+`api/datos/aplicar_esquema.sh` enumera las migraciones hasta
+`018_verdad_simulacion.sql` (paso 18) y **no** incluye
+`019_riesgo_simulacion.sql`: su integración en el instalador no está aprobada y
+sigue pendiente. Mientras tanto, el orden de despliegue es:
+
+```bash
+# una sola sesión de psql, con el mismo rol confiable del plan (APLICAR_DSN);
+# nunca con el login del API.
+APLICAR_DSN='<dsn del rol confiable>'   psql "$APLICAR_DSN" -v ON_ERROR_STOP=1 -f api/migraciones/019_riesgo_simulacion.sql
+```
+
+- Se aplica **después** de la cadena vigente (que ya incluye `004`, `005`,
+  `007` y `010`) y **antes** de arrancar el trabajo de `api/ml` (§3.1): sin la
+  migración, las funciones del publicador no existen y el trabajo falla cerrado.
+- La migración es idempotente: reaplicarla solo reemplaza funciones, recrea las
+  dos restricciones de procedencia y repite concesiones; no crea tablas ni
+  reescribe filas.
+- **Delta de integración pendiente (no aplicado aquí).** El cambio sería una
+  entrada más en `ORDEN_MIGRACIONES` (`019_riesgo_simulacion`, después de
+  `018_verdad_simulacion`), su actualización de `TOTAL_MIGRACIONES`/ayuda y la
+  fila de este documento. `018` ya está cableada y verificada: es el paso 18 del
+  plan que imprime `--seco`.
 
 Comprobaciones antes de aplicar:
 
@@ -338,6 +366,67 @@ pool, igual que sin `DATABASE_URL`: el rechazo de autenticación no depende de l
 base (§8).
 
 ---
+
+### 3.1 Trabajo periódico del puntaje vivo (segundo servicio Railway)
+
+El puntaje de la simulación no se calcula en una petición: es un **trabajo
+one-shot** que se ejecuta por cron y escribe con el rol confiable. Tiene su
+propia imagen y su propio servicio; no comparte la imagen del API (que prohíbe
+`scikit-learn`).
+
+| Pieza | Valor |
+|---|---|
+| Imagen | `api/ml/Dockerfile`, contexto = raíz del repositorio |
+| Allowlist | `api/ml/Dockerfile.dockerignore`: BuildKit lo aplica **en lugar** del `.dockerignore` raíz; solo entran `api/ml/*.py`, `api/ml/requisitos.txt` y `datasets/derivados/ml_features.csv` |
+| Comando | `python /app/api/ml/publicar_simulacion.py --limite 200` |
+| Cadencia | `*/5 * * * *` (cada 5 minutos, `api/ml/railway.toml`), alineada con la franja del generador |
+| DSN | **solo** `PUNTAJE_SIMULACION_DSN`, con un login miembro de `service_role`; nunca `DATABASE_URL` |
+| Sin base | el proceso falla cerrado con código `3`; no arranca el API ni sirve HTTP |
+
+```bash
+# build local desde la raíz del repositorio
+docker build -f api/ml/Dockerfile -t latam-riesgo-vivo .
+
+# una pasada de prueba contra un Postgres desechable (one-shot)
+docker run --rm -e PUNTAJE_SIMULACION_DSN="host=... dbname=... user=lote_offline" \
+  latam-riesgo-vivo python /app/api/ml/publicar_simulacion.py --limite 20
+
+# verificación sin red ni base: ayuda y plan (el segundo entrena sobre el CSV
+# que viaja en la imagen y no abre conexión)
+docker run --rm --network none latam-riesgo-vivo python /app/api/ml/publicar_simulacion.py --help
+docker run --rm --network none latam-riesgo-vivo python /app/api/ml/publicar_simulacion.py --seco
+```
+
+Reglas del despliegue:
+
+- **Idempotente y acotado.** Cada pasada repara evidencias pendientes y publica
+  como mucho `--limite` candidatos; repetirla no duplica ni reescribe. Una
+  pasada perdida se recupera en la siguiente, sin barrer la cola entera.
+- **Sin retroactividad.** La base fija `observado_en`; el trabajo no puede
+  declarar instantes. Una alerta anterior a la publicación sigue en
+  `disponible: false` en el panel.
+- **Nada de secretos en la imagen.** El DSN se inyecta como variable del
+  servicio; no hay archivo `.env`, ni valor por omisión, ni lectura de
+  `DATABASE_URL`. Los errores se sanean antes de imprimirse.
+- **Empaquetado sin tocar el `.dockerignore` del API.** El archivo específico
+  `api/ml/Dockerfile.dockerignore` es una **allowlist** que BuildKit aplica en
+  lugar del `.dockerignore` raíz cuando se construye con `-f api/ml/Dockerfile`.
+  Así el contexto de esta imagen recibe solo los módulos del lote y el CSV
+  histórico, mientras el build del servicio del API conserva sus exclusiones
+  (`api/ml`, `datasets/`, pruebas, secretos). Verificado localmente: build
+  correcto desde la raíz; la imagen contiene solo `api/ml/*.py`,
+  `api/ml/requisitos.txt` y `datasets/derivados/ml_features.csv`; `--help` y
+  `--seco` corren con `--network none` y sin base; sin
+  `PUNTAJE_SIMULACION_DSN` el proceso sale con código `3` sin abrir conexión.
+  Sin el archivo específico, el build falla en el `COPY` (control negativo
+  reproducido); no se editó el `.dockerignore` raíz.
+- **Orden.** Primero la migración `019` (§2.1); después el servicio. Si el
+  servicio arranca antes, el primer ciclo falla cerrado con código `3` sin
+  escribir nada.
+- **Prueba de la cadencia.** El trabajo escribe en el mismo Postgres del API; el
+  panel de operadores solo muestra puntajes de alertas posteriores a la
+  observación. No hay endpoint nuevo ni cambio de contrato en el API.
+
 
 ## 4. Comprobaciones después de desplegar
 

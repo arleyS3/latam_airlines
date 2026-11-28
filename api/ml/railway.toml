@@ -1,0 +1,28 @@
+# Configuración del trabajo periódico del puntaje vivo de la simulación
+# (S2 · T3). No es un servicio web: Railway lo ejecuta como *cron job* una vez
+# por disparo y el proceso termina.
+#
+# Build desde la raíz del repositorio. `api/ml/Dockerfile.dockerignore` es la
+# allowlist específica de esta imagen (BuildKit la aplica en lugar del
+# `.dockerignore` raíz): solo entran `api/ml/*.py`, `api/ml/requisitos.txt` y
+# `datasets/derivados/ml_features.csv`. El `.dockerignore` del API no se toca.
+# Este archivo no cambia el contrato de `019_riesgo_simulacion.sql`.
+#
+# Variables del servicio (nunca en el repositorio):
+#   PUNTAJE_SIMULACION_DSN = DSN de un login miembro de service_role.
+# No se usa DATABASE_URL como respaldo.
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "api/ml/Dockerfile"
+
+[deploy]
+# Cadencia documentada: cada 5 minutos, la misma franja del generador
+# (api/datos/CRON.md). El trabajo es idempotente y acotado, así que una pasada
+# perdida se recupera en la siguiente. Si la consola de Railway fija la agenda,
+# debe usar esta misma expresión; no se declara una segunda cadencia.
+cronSchedule = "*/5 * * * *"
+startCommand = "python /app/api/ml/publicar_simulacion.py --limite 200"
+# Un cron no debe reiniciarse en bucle: si la pasada falla (base o entorno), el
+# siguiente disparo lo reintenta y el error saneado queda en el log.
+restartPolicyType = "NEVER"

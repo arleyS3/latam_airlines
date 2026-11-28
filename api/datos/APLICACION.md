@@ -7,7 +7,7 @@ scripts. **Los ejecuta una persona con sus propias credenciales**: el agente no
 abre conexión ni maneja ningún DSN.
 
 ```bash
-# 1) Las 16 migraciones, en el orden de §2 (una sesión de psql por archivo).
+# 1) Las 18 migraciones, en el orden de §2 (una sesión de psql por archivo).
 APLICAR_DSN='<dsn del rol confiable>' api/datos/aplicar_esquema.sh
 
 # 2) Semilla, riesgo, perfiles por vuelo y agenda, en el orden de §3 y §4.
@@ -249,12 +249,16 @@ reutiliza `public.cron_identidad_confiable(text)` de `008`,
 las alertas y decisiones de `011` para que una decisión libere cupo,
 `016_nombre_zona.sql` cierra el bloque de funciones con la que se apoya en
 `seguridad.equipaje_visible(text)` y `seguridad.corte_utc()` de `002`, y
-`017_documento_conocimiento.sql` cierra la cadena: muda el catálogo del
-Copiloto del archivo a la tabla y **no** usa objetos de `002`…`016`, así que va
-la última por posición (la cadena es aditiva y no se reordena). Aplicar `014`
-antes de `008`, o `015` antes de `010`, falla cerrada con `LAT06`.
+`017_documento_conocimiento.sql` muda el catálogo del Copiloto del archivo a la
+tabla y **no** usa objetos de `002`…`016`, y `018_verdad_simulacion.sql`
+**cierra la cadena**: reemplaza otra vez la función de generación de `015` para
+que escriba la verdad del simulador y rellena la de lo ya fabricado
+(`GENERADOR.md` §14). Aplicar `014` antes de `008`, `015` antes de `010` o `018`
+antes de `015` falla cerrada con `LAT06`. `019_riesgo_simulacion.sql` **no**
+entra en esta cadena: es un paso de despliegue independiente
+(`DESPLIEGUE.md` §2.1).
 
-Orden de aplicación (17 archivos, cada uno **una sola vez**):
+Orden de aplicación (18 archivos, cada uno **una sola vez**):
 
 | # | Archivo | Para qué sirve (una línea) | Depende de |
 |---|---|---|---|
@@ -275,6 +279,7 @@ Orden de aplicación (17 archivos, cada uno **una sola vez**):
 | 15 | `015_detector_alertas.sql` | Detector: reemplaza la entrada de generación de `010` (que deja de crear casos y alertas), instala `detectar_alertas()` con sus reglas, cupos 3/6 y deduplicación, y su activación `activar_cron_deteccion()`. **No agenda nada al aplicarse.** | **010**, 011 y **008**, con `pg_cron` habilitado |
 | 16 | `016_nombre_zona.sql` | Nombre de la zona de una lectura confirmada para el canal de pasajeros: `seguridad.nombre_zona(text, text)` (`security definer`, una fila y nunca el catálogo), con `EXECUTE` para `api_app` y revocada a `public`. | **002** (`seguridad.equipaje_visible` y `seguridad.corte_utc`), `public.nodo`, `public.evento_escaneo` y el rol `api_app`; se aplica después de `002` y, por posición en la cadena, después de `015`, sin usar objetos de `015` |
 | 17 | `017_documento_conocimiento.sql` | Catálogo del Copiloto en la base: `public.base_conocimiento` (metadatos y huella) y `public.documento_conocimiento` (una fila por documento, `preguntas_alternativas text[]`), RLS activa sin políticas, `DELETE` solo para el rol confiable (reparación opt-in) y la única lectura `public.documentos_conocimiento()` con `EXECUTE` para `api_app`. | **001** (rol `api_app`); no usa objetos de `002`…`016`, se aplica al final por posición |
+| 18 | `018_verdad_simulacion.sql` | Verdad del simulador: reemplaza `public.avanzar_simulacion_generador(...)` para escribir en `interno.verdad_simulacion` la etiqueta de cada maleta que fabrica, en la misma transacción que el hecho, y rellena con `fuente = 'RECONSTRUCCION'` la de las maletas ya fabricadas. No crea tablas, columnas ni índices; es repetible. | **015** (reemplaza su función; sin ella falla cerrada con `LAT06`), `001` (la tabla `interno.verdad_simulacion`) y, por posición, todo lo anterior; no usa objetos de `016`/`017` |
 
 ### 2.1 Cómo aplicar cada archivo
 
@@ -300,6 +305,7 @@ psql "$DSN_CONFIABLE" -v ON_ERROR_STOP=1 -f api/migraciones/014_operador_asignac
 psql "$DSN_CONFIABLE" -v ON_ERROR_STOP=1 -f api/migraciones/015_detector_alertas.sql
 psql "$DSN_CONFIABLE" -v ON_ERROR_STOP=1 -f api/migraciones/016_nombre_zona.sql
 psql "$DSN_CONFIABLE" -v ON_ERROR_STOP=1 -f api/migraciones/017_documento_conocimiento.sql
+psql "$DSN_CONFIABLE" -v ON_ERROR_STOP=1 -f api/migraciones/018_verdad_simulacion.sql
 ```
 
 Reglas de ejecución:
@@ -319,9 +325,10 @@ Reglas de ejecución:
   `LAT06` y no crea nada (ver §1.1 y §4.1).
 - `009` y `008` son **repetibles** (`create or replace` + revocaciones): volver a
   aplicarlas deja el mismo estado. `017` también lo es (`if not exists`, `create
-  or replace` y revocaciones explícitas). Las demás son de una sola aplicación:
-  `014` crea la tabla del registro y dos columnas, `015` crea índices y una
-  secuencia, y `016` publica la función del nombre de la zona.
+  or replace` y revocaciones explícitas) y `018` también (reemplaza la función,
+  repite el relleno idempotente y las concesiones). Las demás son de una sola
+  aplicación: `014` crea la tabla del registro y dos columnas, `015` crea índices
+  y una secuencia, y `016` publica la función del nombre de la zona.
 - `014` y `015` **no agendan nada** al aplicarse: instalan sus activaciones
   (`activar_cron_asignacion()` y `activar_cron_deteccion()`) y agendar es una
   decisión operativa explícita (§4.1).
@@ -345,6 +352,14 @@ select to_regclass('public.vuelo')                                       as vuel
        to_regclass('public.decision_alerta')                             as decision,
        to_regclass('public.metricas_modelo')                             as metricas,
        to_regclass('interno.perfil_vuelo')                               as perfil_vuelo,
+       to_regclass('interno.verdad_simulacion')                          as verdad_simulacion,
+       -- verdad del simulador (018): la tabla existe desde 001, así que su sola
+       -- presencia no dice nada; lo que dice que 018 está aplicada es que la
+       -- función de generación viva escribe en ella (solo lectura).
+       position('interno.verdad_simulacion' in coalesce(
+         pg_get_functiondef(to_regprocedure(
+           'public.avanzar_simulacion_generador(integer,text,text,text,timestamptz,timestamptz)'))
+       ), '')) > 0                                                       as generador_escribe_verdad,
        to_regclass('public.operador')                                    as operador,
        (select count(*)
           from pg_attribute
@@ -383,7 +398,8 @@ select to_regclass('public.vuelo')                                       as vuel
 ```
 
 Esperado: **ninguna columna en `NULL`**, `alerta_asignacion = 2` y
-`zona_api_app`, `zona_public_cerrada` y `documentos_api_app` en `true`. Un `NULL`
+`zona_api_app`, `zona_public_cerrada`, `documentos_api_app` y
+`generador_escribe_verdad` en `true`. Un `NULL`
 (o un `alerta_asignacion` que no
 llegue a `2`) indica qué archivo falta
 (vuelo → `001`, alerta → `003`, simulacion → `004`, puntaje_riesgo → `005`,
@@ -395,7 +411,11 @@ documento_conocimiento / fn_documentos → `017`). Con `016` ausente las dos
 columnas de la zona salen `false`/`true`: no hay objeto sobre el que conceder ni
 cerrar nada, y el `NULL` de `fn_nombre_zona` es el que delata el archivo que
 falta. Con `017` ausente, `fn_documentos` es `NULL` y `documentos_api_app` queda
-en `false`.
+en `false`. `generador_escribe_verdad` es la columna que no se puede falsear con
+la presencia de otra migración: `interno.verdad_simulacion` existe desde `001` y,
+con `018` ausente, la función de generación vigente (la de `015`) no la menciona
+y la columna sale en `false`; si el generador no existe, sale en `false` también
+en lugar de `NULL`, porque la función es de `010`.
 
 ---
 
@@ -1411,18 +1431,16 @@ completa: no hay migración de datos entre ambos, y no la hay por diseño
 ## 7. Verificación de este documento
 
 Al redactar esta página se comprobó, contra el árbol de trabajo, que la lista de
-migraciones del §2 coincide con los archivos reales de `api/migraciones/`:
+migraciones del §2 coincide con los archivos reales de `api/migraciones/` y con
+el plan que aplica el script:
 
 ```bash
 ORDEN="001_esquema 002_rls 003_alerta 004_simulacion 005_puntaje_riesgo \
 006_consultas 007_publicacion_riesgo 009_consulta_fuente_opcional 010_generador \
 008_cron 011_decision_alerta 012_metricas_modelo 013_perfil_vuelo \
 014_operador_asignacion 015_detector_alertas 016_nombre_zona \
-017_documento_conocimiento"
+017_documento_conocimiento 018_verdad_simulacion"
 for n in $ORDEN; do test -f "api/migraciones/$n.sql" && echo "ok   $n" || echo "FALTA $n"; done
-ls api/migraciones/*.sql | sed 's|.*/||; s|\.sql$||' | sort > /tmp/reales.txt
-echo $ORDEN | tr ' ' '\n' | sort > /tmp/orden.txt
-diff /tmp/reales.txt /tmp/orden.txt && echo "mismo conjunto de archivos"
 
 # El plan que imprime el script es exactamente este orden.
 bash api/datos/aplicar_esquema.sh --seco \
@@ -1432,17 +1450,23 @@ echo $ORDEN | tr ' ' '\n' | diff /tmp/plan.txt - && echo "el plan del script coi
 # Cada nombre del orden aparece documentado en esta página.
 for n in $ORDEN; do grep -q "api/migraciones/$n.sql" api/datos/APLICACION.md \
   || echo "NO DOCUMENTADO $n"; done
+
+# Lo que queda fuera de la cadena es solo lo que el plan no aplica.
+ls api/migraciones/*.sql | sed 's|.*/||; s|\.sql$||' | grep -vxF -f /tmp/plan.txt
 ```
 
-Resultado observado: los **17** nombres existen (`ok` en los 17), ningún `FALTA`,
-`diff` sin diferencias y **17 archivos** en `api/migraciones/`, es decir que el
-orden documentado usa los 17 archivos y no omite ni inventa ninguno. El plan de
-`aplicar_esquema.sh --seco` imprime ese mismo orden, sin diferencias, y ningún
-nombre sale como `NO DOCUMENTADO`.
+Resultado observado: los **18** nombres existen (`ok` en los 18), ningún `FALTA`,
+el plan de `aplicar_esquema.sh --seco` imprime ese mismo orden sin diferencias y
+ningún nombre sale como `NO DOCUMENTADO`. El último comando devuelve un solo
+archivo, `019_riesgo_simulacion.sql`: es el único que está en el directorio y **no**
+pertenece a esta cadena, porque se aplica como paso de despliegue independiente
+(`DESPLIEGUE.md` §2.1).
 
 El orden no es el numérico en un solo punto: la pareja `008`/`010`, explicada en
 la cabecera de §2 (la agenda de `008` llama a la función que instala `010`).
 `014` y `015` cierran el plan porque dependen de `008` y de `010`
 respectivamente, `016` lo sigue por su posición en la cadena (usa las funciones
-de `002` y no usa objetos de `015`) y `017` lo cierra porque no usa objetos de
-ninguna migración anterior: la cadena es aditiva y no se reordena.
+de `002` y no usa objetos de `015`), `017` va después porque muda el catálogo del
+Copiloto y no usa objetos de las anteriores, y `018` cierra la cadena porque
+reemplaza la función de generación de `015`: la cadena es aditiva y no se
+reordena.

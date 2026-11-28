@@ -1,10 +1,12 @@
 # `api/datos/RIESGO.md` · puntaje de riesgo: almacenamiento y publicación observada
 
 Uso y contrato de `api/migraciones/005_puntaje_riesgo.sql`,
-`api/migraciones/007_publicacion_riesgo.sql` y
-`api/migraciones/012_metricas_modelo.sql`, la rebanada SQL de **T16** y **T25**
-(`odd/tasks/backend-equipaje.md`, specs **S7**, **S8** y **S5**) y la norma de
-`AGENT.md` §5.4, §6.1, §7.1 y §8.
+`api/migraciones/007_publicacion_riesgo.sql`,
+`api/migraciones/012_metricas_modelo.sql` y
+`api/migraciones/019_riesgo_simulacion.sql`, la rebanada SQL de **T16** y **T25**
+(`odd/tasks/backend-equipaje.md`, specs **S7**, **S8** y **S5**) y del puntaje
+vivo de la simulación (**S2 · T3** de `odd/tasks/simulacion-svm.md`), con la
+norma de `AGENT.md` §5.4, §6.1, §7.1 y §8.
 
 `005` y `007` **no** publican la ruta HTTP, **no** entrenan ni infieren, **no**
 cargan puntajes y **no** tocan `api/app`, `datasets/` ni el importador.
@@ -26,6 +28,10 @@ están documentados en `api/ml/README.md`.
 | `public.puntaje_riesgo.txid_insercion` | `007` | `xid8` de la **transacción de nivel superior** que insertó la fila. Lo fija la base con `pg_current_xact_id()` en un disparador `BEFORE INSERT`; el escritor no lo declara. Nulo en filas anteriores a `007`. |
 | `public.publicacion_puntaje_riesgo` | `007` | Evidencia inmutable de que un publicador confiable **observó el puntaje ya confirmado**: una fila por par con `txid_insercion_puntaje` (qué inserción se observó) y `observado_en` (instante real del `INSERT` de la evidencia). Append-only. |
 | `public.riesgo_publicado_alerta(text)` | `007` | Única lectura del detalle de puntaje: por identificador de alerta, con las guardas de §4. Devuelve la variante `disponible: true` de §5.4 o `NULL`. |
+| `public.candidatos_puntaje_simulacion(integer)` | `019` | Única lectura de candidatos vivos: maletas `GENERADOR` con corte alcanzado, sin puntaje y con escaneo confirmado al corte. Devuelve manifiesto, vuelo y escaneos observados (nunca posteriores), acotado por el límite. Ver §9. |
+| `public.publicar_puntaje_simulacion(text,text,double precision,double precision,text)` | `019` | Única escritura del margen vivo: deriva el corte del vuelo, fuerza `SIMULACION_VIVO`/`vivo`, no acepta instantes y es idempotente. Ver §9. |
+| `public.confirmar_publicacion_simulacion(text,text)` | `019` | Única evidencia de publicación viva: la base fija `observado_en` con `clock_timestamp()`, una vez por par. Ver §9. |
+| `public.publicaciones_puntaje_simulacion_pendientes(integer)` | `019` | Filas vivas sin evidencia de su inserción, para reparar una confirmación interrumpida de forma acotada. Ver §9. |
 | `public.metricas_modelo` | `012` | Auditoría de solo anexado del **lote publicado** del modelo: una fila por `(modelo, version_modelo, particion, umbral)` con las filas de las tres particiones, F2 y AP de validación, los conteos observados de puntajes y evidencias y `calculado_en` del servidor. Ver §8. |
 | `public.metricas_modelo_ultimas()` | `012` | Única lectura de la auditoría: el último lote publicado, solo para `operador` y `presentador`, con la bandera `puntajes_legibles` y ningún dato por fila. Ver §8. |
 
@@ -44,13 +50,16 @@ psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/005_puntaje_rie
 psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/007_publicacion_riesgo.sql
 # 012 va después de las migraciones anteriores (orden de DESPLIEGUE.md)
 psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/012_metricas_modelo.sql
+# 019 va después de 004, 005, 007 y 010 (reloj del generador); ver §9 y DESPLIEGUE.md §2
+psql "$DATABASE_URL_LOCAL" -v ON_ERROR_STOP=1 -f api/migraciones/019_riesgo_simulacion.sql
 ```
 
 Cada migración se aplica una sola vez, en su propia transacción. `007` depende
 de `005` (tabla del puntaje) y de `003` (tabla de alertas) y **no** de
 `004_simulacion.sql` ni de `006_consultas.sql`: no lee ni crea sus objetos. La
 prueba arranca la base con `001`, `002`, `003`, `005` y `007` solas para
-demostrarlo. `012` depende solo de `001` y `002`: `alerta` (`003`) y las tablas
+demostrarlo. `019` sí depende de `004` (`public.sesion_confiable()`), `005`,
+`007` y `010` (`public.generador_estado`), y se aplica **después** de ellas. `012` depende solo de `001` y `002`: `alerta` (`003`) y las tablas
 del puntaje (`005`/`007`) son opcionales para ella (si faltan,
 `puntajes_legibles` es `false`).
 
@@ -138,7 +147,7 @@ oráculo de existencia ni de alcance):
 | Aeropuerto | `app_metadata.aeropuerto` del catálogo (`SCL` o `LIM`) e **igual** al aeropuerto de la alerta. |
 | Visibilidad al corte | La alerta existe y `fecha_alerta_utc <= seguridad.corte_utc()`: el mismo corte por transacción que aplican las políticas de `002`/`003`. Una alerta futura o ya fuera del alcance queda en `NULL`. |
 | Par exacto | El puntaje coincide en `equipaje_id` **y** `vuelo_id` con la alerta; el de otro equipaje o el de otro vuelo jamás se filtra. |
-| Procedencia held-out | `modelo = 'SVM-RBF-C0.1'`, `particion = 'prueba'`, `procedencia = 'LOTE_OFFLINE'`. |
+| Procedencia | `modelo = 'SVM-RBF-C0.1'` y uno de los dos pares cerrados: `(LOTE_OFFLINE, prueba)` del lote histórico o `(SIMULACION_VIVO, vivo)` del puntaje vivo de `019` (ver §9). Un par mezclado se rechaza en la tabla. |
 | Prueba de transacción | `txid_insercion is not null` y la evidencia observó **exactamente** esa inserción (`txid_insercion_puntaje = txid_insercion`). |
 | Evidencia | Existe la fila de `publicacion_puntaje_riesgo` del par. |
 | Corte de las variables | `corte_utc <= fecha_alerta_utc` (§6.1, inclusivo). |
@@ -399,3 +408,98 @@ de la ruta ni su contrato.
 - Pruebas: `api/pruebas/ml/test_cargar_metricas.py` (ruta `404` → carga →
 `200`, idempotencia, vigencia, artefacto fuera de contrato, DSN ausente y
 migración ausente, sobre el Postgres 16 desechable del arnés).
+
+## 9. Puntaje vivo de la simulación (`019_riesgo_simulacion.sql` · S2 · T3)
+
+Las maletas que fabrica `public.avanzar_simulacion_generador(...)` no pertenecen
+a ninguna partición del CSV histórico: no tienen un lugar honesto en el lote
+offline. `019` agrega la pieza que faltaba, **sin reescribir** `005` ni `007` y
+sin degradar el comportamiento offline:
+
+| Objeto | Qué hace |
+|---|---|
+| `public.puntaje_riesgo` | Adopta dos pares cerrados de procedencia: `(LOTE_OFFLINE, prueba)` —el lote histórico, idéntico— y `(SIMULACION_VIVO, vivo)` —el margen en vivo—. Un par mezclado falla con `23514`. `vivo` no es una partición de entrenamiento: `metricas_modelo` (`012`) sigue exigiendo `prueba`/`LOTE_OFFLINE`, así que una predicción viva no puede entrar en la auditoría del modelo. |
+| `public.reloj_simulacion_generador()` | Instante **observado** de la operación viva: el mayor `generador_estado.reloj_utc` (`010`). Sin generador devuelve `NULL`; no se sustituye por `now()`. |
+| `public.candidatos_puntaje_simulacion(p_limite)` | Única lectura del trabajo periódico. Solo maletas y vuelos `GENERADOR` con corte (`salida_programada_utc − 20 min`) ya alcanzado por el reloj, sin puntaje y con al menos un escaneo `CONFIRMADO` en o antes del corte. Devuelve manifiesto, vuelo y escaneos observados como `jsonb`, **solo** lecturas `<= corte`, y respeta `1…500`. Las maletas sin escaneo al corte (`NO_ELEGIBLE`) no son candidatas: el corte es fijo, un escaneo posterior nunca entra y la exclusión es terminal; no consumen el límite ni bloquean a las elegibles. |
+| `public.publicar_puntaje_simulacion(equipaje, vuelo, puntaje, umbral, versión)` | Única escritura del margen vivo. Exige `sesion_confiable()` (dueño de migraciones, superusuario o `service_role`), identificadores y números finitos, versión con formato de `005`, maleta y vuelo del generador. **Deriva el corte del vuelo**, exige que el reloj observado y el reloj real lo hayan alcanzado, fuerza `SIMULACION_VIVO`/`vivo` e inserta con `ON CONFLICT (equipaje_id, vuelo_id) DO NOTHING`. Sin escaneo al corte devuelve `NO_ELEGIBLE` sin escribir; si el par ya es vivo devuelve `YA_PUBLICADO`; si tiene otra procedencia devuelve `AJENO` y no la toca. |
+| `public.confirmar_publicacion_simulacion(equipaje, vuelo)` | Única evidencia de publicación viva. Solo admite una fila `SIMULACION_VIVO` e inserta en `publicacion_puntaje_riesgo`; el disparador de `007` fija `observado_en` con `clock_timestamp()` y exige otra transacción de nivel superior. Una sola observación por par. |
+| `public.publicaciones_puntaje_simulacion_pendientes(p_limite)` | Lista acotada de filas vivas sin la evidencia de **su** inserción (`txid_insercion`), para que una corrida posterior repare una confirmación interrumpida sin duplicar. |
+| `public.puntaje_simulacion_cuarentena` + `public.cuarentenar_puntaje_simulacion(equipaje, vuelo, motivo)` | Cuarentena operativa de una fila cuya proyección falló: motivo cerrado, corte derivado, backoff 15 min…24 h y revisión posterior. No es un puntaje y no marca la fila como puntuada; el publicador borra la cuarentena al publicar. RLS activa y sin políticas; `api_app` y `service_role` no tienen privilegios de tabla. |
+| `public.riesgo_publicado_alerta(text)` | Reemplazo del lector de `007`. Conserva **todas** sus guardas (rol `operador`, aeropuerto propio, alerta visible al corte, par exacto, prueba de transacción, `corte_utc <= fecha_alerta_utc` y `observado_en <= fecha_alerta_utc`) y amplía solo el catálogo de procedencia a los dos pares. La forma de §5.4 no cambia. |
+
+Reglas de la rebanada:
+
+- **Sin retroactividad.** `observado_en` es el instante real del `INSERT` de la
+  evidencia. Una alerta `ALTA` que el detector emitió antes del corte del modelo
+  (o antes de la publicación) sigue en `disponible: false`; una `MEDIA` posterior
+  a la observación sí muestra el puntaje. Ni la migración ni el trabajo pueden
+  declarar un instante anterior.
+- **Sin información futura.** El candidato se arma con el reloj de la
+  simulación, no con `now()`, y los escaneos se filtran por `fecha_hora_utc <=
+  corte` en la base. El motor de inferencia
+  (`api/ml/inferir_simulacion.py`) aplica el mismo corte. Un escaneo posterior
+  existe en la base y no cambia el margen.
+- **Sin verdad interna.** Ninguna función de `019` abre
+  `interno.verdad_simulacion` ni `incidencia_final`: la etiqueta no es un
+  predictor.
+- **Aislamiento del pasajero.** `api_app` no recibe tablas nuevas ni ejecuta las
+  funciones del publicador: su única capacidad sigue siendo el lector, que
+  devuelve `NULL` para `pasajero`, `presentador`, roles fuera del catálogo y
+  aeropuertos ajenos. Los routers no cambian: el panel ya llama a
+  `riesgo_publicado_alerta`.
+- **Privilegio mínimo.** El trabajo solo necesita `EXECUTE` sobre las cinco
+  funciones (`service_role` o un login que lo herede); no necesita privilegios
+  de tabla sobre `equipaje`, `vuelo`, `evento_escaneo`, `generador_estado`,
+  `puntaje_riesgo`, la evidencia ni la cuarentena.
+
+### 9.1 El trabajo periódico (`api/ml/publicar_simulacion.py`)
+
+No es un servidor: es una **pasada acotada** que se ejecuta fuera del proceso web
+(cron) y también a mano. Primero repara evidencias pendientes; después recorre
+hasta `--limite` candidatos, calcula el margen con el modelo real y publica el
+puntaje y —en otra transacción— su evidencia. Un segundo disparo no duplica ni
+reescribe; una fila con datos defectuosos se cuenta y la corrida continúa
+(código `2`).
+
+```bash
+# plan sin conexión ni escrituras (no necesita DSN)
+api/ml/.venv/bin/python api/ml/publicar_simulacion.py --seco
+
+# una pasada acotada: el DSN va SOLO por entorno
+export PUNTAJE_SIMULACION_DSN="host=... dbname=... user=lote_offline"
+api/ml/.venv/bin/python api/ml/publicar_simulacion.py --limite 100
+```
+
+- El DSN se lee **solo** de `PUNTAJE_SIMULACION_DSN`: no hay bandera que lo
+  acepte, nunca se imprime y **no** se usa `DATABASE_URL` como respaldo. La
+  conexión del API es de otro rol y la base la rechaza con la guarda de
+  identidad (`sesion_confiable()`).
+- `--limite` está en `1…500`; cubre los candidatos y la reparación de evidencias.
+- Salida: un JSON de agregados por `stdout` (sin puntajes ni identificadores por
+  fila). Códigos: `0` corrida completa; `2` uso inválido o fila defectuosa; `3`
+  entorno o base.
+- Cadencia recomendada en Railway: **cada 5 minutos** (`*/5 * * * *`), la misma
+  franja del generador, con `--limite 200`. La corrida es idempotente, así que
+  una pasada perdida se recupera en la siguiente; el tope evita que una cola
+  grande convierta el trabajo en una consulta sin fin. La configuración vive en
+  `api/ml/railway.toml` y en `api/datos/DESPLIEGUE.md` §3.1.
+- **Filas defectuosas sin estrellar el avance.** Si la proyección de una fila
+  falla, el trabajo la cuarentena en `public.puntaje_simulacion_cuarentena`
+  (motivo `PROYECCION_INVALIDA`, revisión 15 min…24 h) y sigue con las demás; el
+  selector excluye la cuarentena vigente, así que no vuelve a llenar el límite, y
+  ordena las filas **nunca intentadas** antes que las revisadas para que una
+  revisita no desplace a una fila nueva.
+  La fila **no** se marca como puntuada: no hay fila en `puntaje_riesgo` y el
+  publicador borra la cuarentena cuando el puntaje se publica. Una caída de base
+  o un fallo de seguridad no se cuarentena: aborta con código `3`.
+- **Empaquetado.** `api/ml/Dockerfile` usa `api/ml/Dockerfile.dockerignore`
+  (allowlist específica que BuildKit aplica en lugar del `.dockerignore` raíz).
+  El `.dockerignore` del API no cambia y la imagen del trabajo solo contiene
+  `api/ml/*.py`, `api/ml/requisitos.txt` y `datasets/derivados/ml_features.csv`;
+  `--help` y `--seco` funcionan sin red ni base.
+
+Pruebas: `api/pruebas/riesgo_publicacion_db/test_riesgo_simulacion.py` (contrato
+de la migración, selector, publicador, lector vivo, ACL y **diferencial** del
+comportamiento offline de `007`) y `api/pruebas/ml/test_publicar_simulacion.py`
+(fixtures del generador → modelo real → base → operador, sin escaneos
+posteriores, sin verdad interna, idempotencia, cota y rol del API).

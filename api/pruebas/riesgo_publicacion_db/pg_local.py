@@ -140,7 +140,21 @@ class PostgresLocal:
             self._activo = False
 
     # -- consultas -------------------------------------------------------
-    def psql(self, sql: str | None = None, archivo: str | None = None) -> Resultado:
+    def psql(
+        self,
+        sql: str | None = None,
+        archivo: str | None = None,
+        *,
+        base: str = BASE,
+        usuario: str = USUARIO,
+    ) -> Resultado:
+        """Ejecuta ``sql`` o ``archivo`` en ``base`` con el rol de login ``usuario``.
+
+        ``base`` y ``usuario`` permiten disponer de varias bases desechables en
+        el mismo contenedor (por ejemplo, el estado base y el estado con una
+        migración nueva) y ejercer guardas que comparan ``session_user``, que
+        ``set role`` no cambia. Sin ellos, el comportamiento es el de siempre.
+        """
         argumentos = [
             "exec",
             "-i",
@@ -155,9 +169,9 @@ class PostgresLocal:
             "-F",
             "|",
             "-U",
-            USUARIO,
+            usuario,
             "-d",
-            BASE,
+            base,
             "-v",
             "ON_ERROR_STOP=1",
         ]
@@ -165,7 +179,13 @@ class PostgresLocal:
         proceso = _docker(*argumentos, entrada=None if archivo else (sql or ""))
         return Resultado(proceso.returncode, proceso.stdout, proceso.stderr)
 
-    def aplicar_migraciones(self, nombres: tuple[str, ...]) -> dict[str, Resultado]:
+    def crear_base(self, nombre: str) -> Resultado:
+        """Crea una base adicional dentro del mismo contenedor desechable."""
+        return self.psql(f'create database "{nombre}";')
+
+    def aplicar_migraciones(
+        self, nombres: tuple[str, ...], *, base: str = BASE
+    ) -> dict[str, Resultado]:
         """Aplica, en orden, las migraciones pedidas que existan en el directorio montado."""
         aplicadas: dict[str, Resultado] = {}
         for nombre in nombres:
@@ -174,10 +194,12 @@ class PostgresLocal:
                     1, "", f"falta la migración {DIR_MIGRACIONES / nombre}"
                 )
                 continue
-            aplicadas[nombre] = self.psql(archivo=f"/migraciones/{nombre}")
+            aplicadas[nombre] = self.psql(
+                archivo=f"/migraciones/{nombre}", base=base
+            )
         return aplicadas
 
-    def simular_privilegios_por_defecto(self) -> Resultado:
+    def simular_privilegios_por_defecto(self, *, base: str = BASE) -> Resultado:
         """Simula los privilegios por defecto del proyecto Supabase, sin tocarlo.
 
         Supabase concede por defecto a ``anon``, ``authenticated`` y
@@ -211,9 +233,9 @@ class PostgresLocal:
         alter default privileges for role {USUARIO} in schema public
             grant execute on functions to anon, authenticated, service_role;
         """
-        return self.psql(sql)
+        return self.psql(sql, base=base)
 
-    def crear_objetos_ajenos(self) -> Resultado:
+    def crear_objetos_ajenos(self, *, base: str = BASE) -> Resultado:
         """Objetos del proyecto fuera del piloto, con privilegios previos.
 
         La migración de publicación no debe tocar sus grants: son la referencia
@@ -231,16 +253,20 @@ class PostgresLocal:
         grant select on public.objeto_ajeno to api_app;
         grant select on public.objeto_ajeno to service_role;
         """
-        return self.psql(sql)
+        return self.psql(sql, base=base)
 
-    def consulta(self, sql: str) -> str:
-        resultado = self.psql(sql)
+    def consulta(self, sql: str, *, base: str = BASE) -> str:
+        resultado = self.psql(sql, base=base)
         if resultado.codigo != 0:
             raise ErrorPostgres(f"la consulta falló: {resultado.error.strip()}")
         return resultado.salida
 
-    def escalar(self, sql: str) -> str:
-        return self.consulta(sql).strip()
+    def escalar(self, sql: str, *, base: str = BASE) -> str:
+        return self.consulta(sql, base=base).strip()
 
-    def filas(self, sql: str) -> list[str]:
-        return [linea for linea in self.consulta(sql).splitlines() if linea != ""]
+    def filas(self, sql: str, *, base: str = BASE) -> list[str]:
+        return [
+            linea
+            for linea in self.consulta(sql, base=base).splitlines()
+            if linea != ""
+        ]

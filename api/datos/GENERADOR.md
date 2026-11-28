@@ -72,10 +72,14 @@ aplica igual en una base parcial. Esta migración no agenda nada, no modifica
 > devolvería la función a una versión anterior (con alertas decididas por el
 > generador, o sin verdad). `018` falla cerrada con `LAT06` si falta `015`. La
 > cadena completa de un despliegue —con `011`–`014`, `016` y `017` en medio— vive
-> en `api/datos/APLICACION.md` y en `api/datos/aplicar_esquema.sh`; **ese runbook
-> todavía no lista `018`**: hasta que lo haga —tarea `T8` de
-> `odd/tasks/huecos-pendientes.md`—, un despliegue por script aplica la generación
-> de `010`/`015` y no escribe la verdad del §14.
+> en `api/datos/APLICACION.md` §2 y en `api/datos/aplicar_esquema.sh`, que hoy la
+> aplica completa: `018` es el paso **18**, el último, y `--seco` lo imprime. La
+> consulta de verificación que imprime el script distingue la `018` aplicada del
+> hecho de que `interno.verdad_simulacion` exista desde `001`:
+> `generador_escribe_verdad` sale en `true` solo si la función de generación viva
+> escribe en la tabla. `019_riesgo_simulacion.sql` **no** forma parte de esa
+> cadena: es un paso de despliegue independiente (`api/datos/DESPLIEGUE.md`
+> §2.1).
 
 ## 3. La llamada
 

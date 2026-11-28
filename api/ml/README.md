@@ -1,15 +1,18 @@
 # Puntaje de riesgo SVM · primer corte local (T16 · S7-S8)
 
-Dos piezas del mismo corte, con responsabilidades separadas:
+Piezas del mismo corte, con responsabilidades separadas:
 
 | Archivo | Qué hace | Escribe |
 |---|---|---|
 | `api/ml/riesgo.py` | Reproduce el modelo y emite **solo** un informe JSON de agregados por `stdout`. Su informe no materializa nada y no expone puntajes por fila. | Nada |
 | `api/ml/publicar.py` | Lote **offline** que convierte ese protocolo en filas de `public.puntaje_riesgo` y en su evidencia de publicación, en dos transacciones, e imprime un resumen agregado. Con `--exportar-destino` emite además el artefacto portable de la auditoría. | Sí, solo con DSN explícito |
 | `api/ml/cargar_metricas.py` | Aplica al despliegue el artefacto portable que exporta `publicar.py --exportar-destino`: valida el archivo completo y lo inserta en `public.metricas_modelo` en una transacción e idempotente. | Sí, solo con `METRICAS_MODELO_DSN` |
+| `api/ml/inferir_simulacion.py` | Unidad **reutilizable** de puntaje en vivo: proyecta las predictoras del lote en el corte del modelo (salida programada - 20 min) desde el manifiesto observado y los escaneos confirmados, y devuelve margen, umbral y identidad del modelo. Sin base de datos. | Nada |
+| `api/ml/publicar_simulacion.py` | Trabajo **one-shot** del puntaje vivo: lee candidatos acotados, infiere con el modelo real y publica el puntaje y su evidencia en dos transacciones. Cuarentena las filas con datos defectuosos para no estrellar el avance. | Sí, solo con `PUNTAJE_SIMULACION_DSN` |
 
-Ambas cubren `S7` (variante `riesgo` del detalle de alerta) y el límite de `S8`
-para `T16`. La ruta que consumirá el puntaje sigue en su propia unidad; el
+Estas piezas cubren `S7` (variante `riesgo` del detalle de alerta) y el límite
+de `S8` para `T16`, y el puntaje vivo de `S2 · T3`. La ruta que consumirá el
+puntaje sigue en su propia unidad; el
 detalle de alerta solo pasa a `disponible: true` cuando existen puntaje, corte
 anterior a la alerta y evidencia de publicación observada antes de la alerta
 (§6 de `api/datos/RIESGO.md`). Las alertas históricas del piloto son anteriores
@@ -287,6 +290,169 @@ api/.venv/bin/python -m unittest discover -s api/pruebas/ml -p "test_cargar_metr
   solo para inferir márgenes.
 - Publicar antes del corte de las alertas históricas: exigiría un lote con
   evidencia anterior a esas fechas, que este escenario no tiene.
+- La inferencia en vivo (`inferir_simulacion.py`) calcula; **conectarla** al
+  generador, decidir elegibilidad en base, persistir el puntaje y publicarlo en
+  el panel es de `T3`.
+
+## Inferencia en vivo sobre la simulación (`api/ml/inferir_simulacion.py`, T2 · S2)
+
+Unidad de **cálculo reutilizable**, sin base de datos, sin agenda, sin
+persistencia y sin panel: `T3` la llama, guarda el resultado y lo expone. No
+repite el contrato del modelo ni lo reentrena por fila.
+
+| Elemento | Dueño |
+|---|---|
+| Predictoras, preprocesamiento, `SVC(rbf, C=0.1, class_weight="balanced")`, umbral F2 en validación y margen | `api/ml/riesgo.py` (`cargar`, `validar`, `entrenar`, `evaluar`, `puntuacion`) |
+| Identidad persistida `SVM-RBF-C0.1` y `version_modelo` (`sk…-py…-c0.1`) | `api/ml/publicar.py` (`MODELO`, `version_modelo`) |
+| Proyección al corte, estados y margen por equipaje | `inferir_simulacion.py` |
+
+El contexto (pipeline + umbral) se ajusta **una sola vez por proceso** desde
+`datasets/derivados/ml_features.csv` y se guarda en memoria: no hay `pickle`,
+ni `joblib`, ni artefacto en disco, y ninguna fila dispara un reajuste.
+
+### Frontera para T3
+
+```python
+import inferir_simulacion as inferencia  # api/ml en sys.path (lo agrega el módulo)
+
+resultado = inferencia.puntuar_equipaje(
+    {
+        "equipaje_id": "BAG-000001", "vuelo_id": "VUE-0001",
+        "fecha_checkin_utc": ..., "peso_kg": 10.2, "tipo_equipaje": "Regular",
+    },
+    {
+        "vuelo_id": "VUE-0001", "fecha_operacion": date(2026, 7, 1),
+        "salida_programada_utc": ..., "cantidad_equipajes": 47,
+    },
+    [{"tipo_evento": "CHECKIN", "resultado_lectura": "CONFIRMADO", "fecha_hora_utc": ...}],
+    ahora_utc=reloj_de_la_simulacion,
+)
+resultado.estado, resultado.como_dict()
+```
+
+`como_dict()` publica `estado`, `motivo`, `corte_utc` (ISO-8601 UTC con `Z`),
+`modelo`, `version_modelo`, `umbral`, `puntaje` y `supera_umbral` (inclusivo,
+`>=`, como el lector de la base). `puntuar_equipaje(..., contexto=...)` acepta un
+contexto ya preparado (`preparar_contexto`) para calentar la caché al arrancar.
+
+| Estado | Cuándo | Qué trae |
+|---|---|---|
+| `PUNTAJE` | El corte ya se alcanzó y hay al menos un `CONFIRMADO` al corte | `puntaje`, `supera_umbral`, `caracteristicas` |
+| `RETENIDO` | El corte (salida programada - 20 min) aún no se alcanza: no se leen escaneos futuros | `motivo`, `corte_utc`; el mismo insumo se puntúa después |
+| `NO_ELEGIBLE` | El corte pasó y no hay escaneo confirmado: el contrato del lote exige uno | `motivo`, `corte_utc`; no se imputa |
+
+### Proyección al corte del modelo
+
+`corte = salida_programada_utc - 20 min`; solo cuentan los escaneos
+`resultado_lectura = CONFIRMADO` con `fecha_hora_utc <= corte`. El manifiesto
+aporta `peso_kg`, `tipo_equipaje` y `cantidad_equipajes` del vuelo (nunca el
+conteo de filas vivas, que a media simulación está incompleto). Fórmulas y
+zonas, verificadas por paridad exacta con las 10 000 filas de
+`ml_features.csv`:
+
+| Característica | Fórmula |
+|---|---|
+| `anticipacion_checkin_min` | `salida_programada_utc - fecha_checkin_utc` |
+| `hora_salida_programada_scl` | hora de la salida en `America/Santiago` (no UTC) |
+| `dia_semana`, `mes` | `vuelo.fecha_operacion` (`weekday()`: lunes = 0) |
+| `escaneos_confirmados` | conteo de `CONFIRMADO` con `fecha <= corte` |
+| `clasificacion_origen_confirmada` | 1 si hay `CLASIFICACION_ORIGEN` confirmado al corte |
+| `minutos_desde_ultimo_escaneo` | `corte - último CONFIRMADO`, redondeado a 2 decimales |
+
+Nunca se consulta `interno.verdad_simulacion` ni `incidencia_final`: las claves
+extra del mapeo se ignoran y la etiqueta no es una entrada. La deriva
+categórica (un `tipo_equipaje` nuevo) la absorbe el
+`OneHotEncoder(handle_unknown="ignore")` del pipeline existente, sin reajustar.
+
+### Límites de esta unidad
+
+- Necesita `scikit-learn` (entorno del lote). La imagen del API no lo incluye,
+  así que `T3` debe puntuar fuera de ese proceso; este módulo no importa
+  `psycopg` ni abre conexiones.
+- La caché es por proceso: varios workers ajustan una vez cada uno. Conviene
+  calentarla al arrancar con `preparar_contexto()`.
+- Es cálculo, no disponibilidad: `PUNTAJE` no habilita `riesgo.disponible: true`
+  en el detalle de alerta; eso exige el puntaje persistido y su evidencia de
+  publicación (§6 de `api/datos/RIESGO.md`).
+
+### Pruebas
+
+```bash
+api/ml/.venv/bin/python -m unittest discover -s api/pruebas/ml \
+    -p 'test_inferir_simulacion.py' -v
+```
+
+Cubren: paridad de las 10 000 filas con `ml_features.csv` (incluida la hora
+local, `dia_semana`, `mes` y el redondeo de minutos), exclusión de escaneos
+posteriores al corte, estados `RETENIDO`/`NO_ELEGIBLE`, entrada sin zona,
+rechazo de un vuelo que no corresponde al equipaje, deriva categórica sin
+reajuste, ajuste único del contexto, coincidencia exacta del margen y del umbral
+con `riesgo.evaluar`/`riesgo.puntuacion`, y ausencia de `pickle` o de archivos
+escritos.
+
+## Publicador vivo y su imagen (`api/ml/publicar_simulacion.py`, T3 · S2)
+
+Cierra la frontera de `inferir_simulacion.py`: es el proceso **one-shot** que
+corre fuera del API (cron de Railway), no un servidor. Primero repara evidencias
+pendientes; después recorre hasta `--limite` candidatos del generador, calcula el
+margen y publica el puntaje y —en otra transacción— su evidencia. Repetir la
+corrida no duplica nada.
+
+```bash
+# plan sin conexión ni escrituras (no necesita DSN)
+api/ml/.venv/bin/python api/ml/publicar_simulacion.py --seco
+
+# una pasada acotada contra un Postgres desechable (el DSN va SOLO por entorno)
+export PUNTAJE_SIMULACION_DSN="host=... dbname=... user=lote_offline"
+api/ml/.venv/bin/python api/ml/publicar_simulacion.py --limite 100
+```
+
+- El DSN se lee **solo** de `PUNTAJE_SIMULACION_DSN`; no hay bandera, nunca se
+  imprime y no se usa `DATABASE_URL` como respaldo. La conexión del API es de
+  otro rol y la base la rechaza (`sesion_confiable()`).
+- Una fila cuya proyección falla se **cuarentena** con motivo
+  `PROYECCION_INVALIDA` y revisión 15 min…24 h: no vuelve a llenar el límite en
+  cada corrida, no se marca como puntuada y el publicador borra la cuarentena si
+  el puntaje llega a publicarse. Una caída de base o un fallo de seguridad **no**
+  se cuarentena: aborta con código `3`.
+- Salida: un JSON de agregados por `stdout`. Códigos: `0` completa; `2` uso
+  inválido o fila defectuosa; `3` entorno o base.
+
+### Imagen y contexto
+
+```bash
+# build desde la raíz del repositorio (solo lee la allowlist específica)
+docker build -f api/ml/Dockerfile -t latam-riesgo-vivo .
+
+# verificación sin red ni base
+docker run --rm --network none latam-riesgo-vivo python /app/api/ml/publicar_simulacion.py --help
+docker run --rm --network none latam-riesgo-vivo python /app/api/ml/publicar_simulacion.py --seco
+```
+
+`api/ml/Dockerfile.dockerignore` es la **allowlist** del contexto que BuildKit
+aplica en lugar del `.dockerignore` raíz para esta imagen: entran solo
+`api/ml/*.py`, `api/ml/requisitos.txt` y `datasets/derivados/ml_features.csv`.
+El `.dockerignore` del servicio del API queda intacto; la imagen no arrastra
+`.venv/`, pruebas, secretos ni el resto del repositorio. La cadencia del cron y
+las variables del servicio están en `api/ml/railway.toml` y
+`api/datos/DESPLIEGUE.md` §3.1.
+
+### Pruebas
+
+```bash
+# contrato de la migración y su diferencial offline (Postgres desechable)
+python3 -m unittest discover -s api/pruebas/riesgo_publicacion_db \
+    -p 'test_riesgo_simulacion.py' -v
+
+# integración generador -> modelo real -> base -> panel (entorno del lote)
+api/ml/.venv/bin/python -m unittest discover -s api/pruebas/ml \
+    -p 'test_publicar_simulacion.py' -v
+```
+
+Cubren el flujo real con `SVM-RBF-C0.1`, la exclusión de escaneos posteriores al
+corte, la ausencia de verdad interna, la lectura del operador sin
+retroactividad, la idempotencia, la cota y el avance con filas defectuosas
+(cuarentena y revisita), además de las guardas de rol y DSN.
 
 ## Perfiles retrospectivos por vuelo con K-Means (`api/ml/kmeans.py`, T24 · S7)
 
