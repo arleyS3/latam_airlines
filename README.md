@@ -4,7 +4,8 @@ Piloto **académico** de simulación de equipaje SCL→LIM (jul–sep 2026, semi
 10 000 equipajes). Los datos son simulados: **no son una exportación de LATAM**,
 no hay operación real ni datos personales, y no se atribuyen tasas ni métricas a
 la aerolínea. El repositorio implementa el backend y su evaluación; el frontend
-(`web/`) y los despliegues no se verifican en este documento.
+(`web/`) no se verifica en este documento y las referencias al despliegue son
+observaciones fechadas.
 
 Servicio FastAPI en `/api/v1` con sobre único: salud en `/api/v1/salud`, contrato
 en `/api/v1/openapi.json` y Swagger en `/api/v1/docs`
@@ -16,22 +17,60 @@ en `/api/v1/openapi.json` y Swagger en `/api/v1/docs`
 
 ```mermaid
 flowchart LR
-  GEN["Generador<br/>pg_cron · 5 min"] -->|hechos observados| PG[("PostgreSQL")]
-  PG -->|candidatos al corte<br/>sin verdad| SVM["SVM en vivo<br/>019 + api/ml"]
-  SVM -->|margen + evidencia| PG
-  PG --> API["FastAPI<br/>/api/v1"]
-  WEB["web/ · React"] -->|JWT| API
-  API -->|rol operador| OPE["Detalle de alerta<br/>margen orientativo"]
-  API -->|rol pasajero| PAS["Estado y cita<br/>sin puntaje"]
-  VERDAD["interno.verdad_simulacion"] -.->|solo evaluación offline| EVAL["Compuerta de evaluación"]
+  WEB["Web · React"]
+
+  subgraph SUPABASE["Supabase"]
+    AUTH["Auth<br/>emite JWT"]
+    PG[("PostgreSQL<br/>RLS por rol")]
+    VERDAD["interno.verdad_simulacion"]
+
+    subgraph CRON_PG["pg_cron · cada 5 min"]
+      SIM["Avanza simulación"]
+      DET["Detecta alertas"]
+      ASIG["Asigna operadores"]
+    end
+  end
+
+  subgraph FASTAPI["FastAPI · /api/v1"]
+    JWT["Verifica JWT<br/>JWKS en caché y rol"]
+    ORQ["Copiloto de Pasajeros<br/>validar · canal · intención<br/>TF-IDF · segmentos"]
+    CEN["Centinela de Rampa<br/>A* y riesgo de lectura<br/>decide una persona"]
+  end
+
+  subgraph RAILWAY["Railway · cada 5 min"]
+    SVM["SVM en vivo · Python<br/>margen y evidencia"]
+  end
+
+  IA["IA externa · DeepSeek<br/>opcional"]
+  EVAL["Evaluación offline"]
+
+  WEB -->|Inicia sesión| AUTH
+  AUTH -->|Emite JWT| WEB
+  WEB -->|Envía Bearer| JWT
+  JWT -->|Autoriza rol| ORQ
+  JWT -->|Autoriza operador| CEN
+  ORQ -.->|Clasifica intención| IA
+  IA -.->|Devuelve clave| ORQ
+  ORQ -->|Lee escaneos y documentos| PG
+  CEN -->|Lee alertas y grafo| PG
+  SIM --> PG
+  DET --> PG
+  ASIG --> PG
+  SVM -->|Lee corte y escribe margen| PG
+  VERDAD -.->|Solo evaluación| EVAL
 ```
+
+*La IA externa es opcional: solo clasifica la intención y no toca la base; si
+está apagada o falla, el Copiloto recupera con TF-IDF local.*
 
 El **margen del SVM no es una probabilidad**. El detalle de alerta solo se lo
 muestra al rol `operador`, y solo si la evidencia de publicación existía antes de
 la alerta (`observado_en <= fecha_alerta_utc`); las alertas históricas anteriores
 a cualquier publicación siguen sin puntaje. La verdad del simulador no es
 predictora, ningún rol de aplicación puede leerla y no decide en línea: sirve para
-evaluar el modelo.
+evaluar el modelo. El diagrama sigue la regla de oro de
+[ORQUESTACION.md](api/datos/ORQUESTACION.md) §6: el API sirve, el cron genera, la
+persona decide.
 
 ## Arranque y verificación
 
@@ -56,16 +95,22 @@ es [APLICACION.md](api/datos/APLICACION.md): dos comandos, dos credenciales
   activa en la base consultada del piloto; el repositorio se alinea con ese
   estado y este cambio no escribe nada nuevo allí
   ([GENERADOR.md](api/datos/GENERADOR.md) §14).
-- **019 · puntaje vivo.** Se aplica hoy de forma independiente
-  ([DESPLIEGUE.md](api/datos/DESPLIEGUE.md) §2.1). El trabajo periódico tiene
-  imagen y agenda propias ([railway.toml](api/ml/railway.toml),
-  [DESPLIEGUE.md](api/datos/DESPLIEGUE.md) §3.1), pero **no está desplegado
-  aquí**: el repositorio lo deja listo, no garantiza que corra.
+- **019 · puntaje vivo.** Se aplica aparte: el plan de `aplicar_esquema.sh`
+  cierra en 018 y la migración ya está aplicada en la base del piloto
+  ([DESPLIEGUE.md](api/datos/DESPLIEGUE.md) §2.1). El publicador es un cron
+  one-shot de Railway configurado cada 5 minutos
+  ([railway.toml](api/ml/railway.toml), [DESPLIEGUE.md](api/datos/DESPLIEGUE.md)
+  §3.1). En la demo del 2026-11-28 el API y el trabajo reportaron `SUCCESS` y se
+  observaron 800 puntajes vivos acumulados hasta la última publicación, a las
+  19:10 UTC: es una verificación de ese día, no una promesa de disponibilidad ni
+  de agenda.
 - **Alcance servido.** Once rutas bajo `/api/v1`: el pasajero recibe estado y
   procedimiento; el operador recibe alertas, decisión y, cuando corresponde, el
-  margen. El generador alimenta la operación viva; los lotes de ML siguen siendo
-  offline ([RIESGO.md](api/datos/RIESGO.md),
-  [GENERADOR.md](api/datos/GENERADOR.md)).
+  margen. El generador alimenta la operación viva; los lotes históricos y el
+  perfilado K-Means siguen siendo offline, mientras el SVM se ajusta desde el CSV
+  histórico fijo y puntúa en vivo equipajes generados con entradas observadas de
+  PostgreSQL al corte ([RIESGO.md](api/datos/RIESGO.md),
+  [api/ml/README.md](api/ml/README.md)).
 
 ## Runbooks
 
