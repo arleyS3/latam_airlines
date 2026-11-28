@@ -1,12 +1,13 @@
 # Puntaje de riesgo SVM · primer corte local (T16 · S7-S8)
 
-Dos piezas del mismo corte, con responsabilidades separadas:
+Piezas del mismo corte, con responsabilidades separadas:
 
 | Archivo | Qué hace | Escribe |
 |---|---|---|
 | `api/ml/riesgo.py` | Reproduce el modelo y emite **solo** un informe JSON de agregados por `stdout`. Su informe no materializa nada y no expone puntajes por fila. | Nada |
 | `api/ml/publicar.py` | Lote **offline** que convierte ese protocolo en filas de `public.puntaje_riesgo` y en su evidencia de publicación, en dos transacciones, e imprime un resumen agregado. Con `--exportar-destino` emite además el artefacto portable de la auditoría. | Sí, solo con DSN explícito |
 | `api/ml/cargar_metricas.py` | Aplica al despliegue el artefacto portable que exporta `publicar.py --exportar-destino`: valida el archivo completo y lo inserta en `public.metricas_modelo` en una transacción e idempotente. | Sí, solo con `METRICAS_MODELO_DSN` |
+| `api/ml/inferir_simulacion.py` | Unidad **reutilizable** de puntaje en vivo: proyecta las predictoras del lote en el corte del modelo (salida programada - 20 min) desde el manifiesto observado y los escaneos confirmados, y devuelve margen, umbral y identidad del modelo. Sin base de datos. | Nada |
 
 Ambas cubren `S7` (variante `riesgo` del detalle de alerta) y el límite de `S8`
 para `T16`. La ruta que consumirá el puntaje sigue en su propia unidad; el
@@ -287,6 +288,105 @@ api/.venv/bin/python -m unittest discover -s api/pruebas/ml -p "test_cargar_metr
   solo para inferir márgenes.
 - Publicar antes del corte de las alertas históricas: exigiría un lote con
   evidencia anterior a esas fechas, que este escenario no tiene.
+- La inferencia en vivo (`inferir_simulacion.py`) calcula; **conectarla** al
+  generador, decidir elegibilidad en base, persistir el puntaje y publicarlo en
+  el panel es de `T3`.
+
+## Inferencia en vivo sobre la simulación (`api/ml/inferir_simulacion.py`, T2 · S2)
+
+Unidad de **cálculo reutilizable**, sin base de datos, sin agenda, sin
+persistencia y sin panel: `T3` la llama, guarda el resultado y lo expone. No
+repite el contrato del modelo ni lo reentrena por fila.
+
+| Elemento | Dueño |
+|---|---|
+| Predictoras, preprocesamiento, `SVC(rbf, C=0.1, class_weight="balanced")`, umbral F2 en validación y margen | `api/ml/riesgo.py` (`cargar`, `validar`, `entrenar`, `evaluar`, `puntuacion`) |
+| Identidad persistida `SVM-RBF-C0.1` y `version_modelo` (`sk…-py…-c0.1`) | `api/ml/publicar.py` (`MODELO`, `version_modelo`) |
+| Proyección al corte, estados y margen por equipaje | `inferir_simulacion.py` |
+
+El contexto (pipeline + umbral) se ajusta **una sola vez por proceso** desde
+`datasets/derivados/ml_features.csv` y se guarda en memoria: no hay `pickle`,
+ni `joblib`, ni artefacto en disco, y ninguna fila dispara un reajuste.
+
+### Frontera para T3
+
+```python
+import inferir_simulacion as inferencia  # api/ml en sys.path (lo agrega el módulo)
+
+resultado = inferencia.puntuar_equipaje(
+    {
+        "equipaje_id": "BAG-000001", "vuelo_id": "VUE-0001",
+        "fecha_checkin_utc": ..., "peso_kg": 10.2, "tipo_equipaje": "Regular",
+    },
+    {
+        "vuelo_id": "VUE-0001", "fecha_operacion": date(2026, 7, 1),
+        "salida_programada_utc": ..., "cantidad_equipajes": 47,
+    },
+    [{"tipo_evento": "CHECKIN", "resultado_lectura": "CONFIRMADO", "fecha_hora_utc": ...}],
+    ahora_utc=reloj_de_la_simulacion,
+)
+resultado.estado, resultado.como_dict()
+```
+
+`como_dict()` publica `estado`, `motivo`, `corte_utc` (ISO-8601 UTC con `Z`),
+`modelo`, `version_modelo`, `umbral`, `puntaje` y `supera_umbral` (inclusivo,
+`>=`, como el lector de la base). `puntuar_equipaje(..., contexto=...)` acepta un
+contexto ya preparado (`preparar_contexto`) para calentar la caché al arrancar.
+
+| Estado | Cuándo | Qué trae |
+|---|---|---|
+| `PUNTAJE` | El corte ya se alcanzó y hay al menos un `CONFIRMADO` al corte | `puntaje`, `supera_umbral`, `caracteristicas` |
+| `RETENIDO` | El corte (salida programada - 20 min) aún no se alcanza: no se leen escaneos futuros | `motivo`, `corte_utc`; el mismo insumo se puntúa después |
+| `NO_ELEGIBLE` | El corte pasó y no hay escaneo confirmado: el contrato del lote exige uno | `motivo`, `corte_utc`; no se imputa |
+
+### Proyección al corte del modelo
+
+`corte = salida_programada_utc - 20 min`; solo cuentan los escaneos
+`resultado_lectura = CONFIRMADO` con `fecha_hora_utc <= corte`. El manifiesto
+aporta `peso_kg`, `tipo_equipaje` y `cantidad_equipajes` del vuelo (nunca el
+conteo de filas vivas, que a media simulación está incompleto). Fórmulas y
+zonas, verificadas por paridad exacta con las 10 000 filas de
+`ml_features.csv`:
+
+| Característica | Fórmula |
+|---|---|
+| `anticipacion_checkin_min` | `salida_programada_utc - fecha_checkin_utc` |
+| `hora_salida_programada_scl` | hora de la salida en `America/Santiago` (no UTC) |
+| `dia_semana`, `mes` | `vuelo.fecha_operacion` (`weekday()`: lunes = 0) |
+| `escaneos_confirmados` | conteo de `CONFIRMADO` con `fecha <= corte` |
+| `clasificacion_origen_confirmada` | 1 si hay `CLASIFICACION_ORIGEN` confirmado al corte |
+| `minutos_desde_ultimo_escaneo` | `corte - último CONFIRMADO`, redondeado a 2 decimales |
+
+Nunca se consulta `interno.verdad_simulacion` ni `incidencia_final`: las claves
+extra del mapeo se ignoran y la etiqueta no es una entrada. La deriva
+categórica (un `tipo_equipaje` nuevo) la absorbe el
+`OneHotEncoder(handle_unknown="ignore")` del pipeline existente, sin reajustar.
+
+### Límites de esta unidad
+
+- Necesita `scikit-learn` (entorno del lote). La imagen del API no lo incluye,
+  así que `T3` debe puntuar fuera de ese proceso; este módulo no importa
+  `psycopg` ni abre conexiones.
+- La caché es por proceso: varios workers ajustan una vez cada uno. Conviene
+  calentarla al arrancar con `preparar_contexto()`.
+- Es cálculo, no disponibilidad: `PUNTAJE` no habilita `riesgo.disponible: true`
+  en el detalle de alerta; eso exige el puntaje persistido y su evidencia de
+  publicación (§6 de `api/datos/RIESGO.md`).
+
+### Pruebas
+
+```bash
+api/ml/.venv/bin/python -m unittest discover -s api/pruebas/ml \
+    -p 'test_inferir_simulacion.py' -v
+```
+
+Cubren: paridad de las 10 000 filas con `ml_features.csv` (incluida la hora
+local, `dia_semana`, `mes` y el redondeo de minutos), exclusión de escaneos
+posteriores al corte, estados `RETENIDO`/`NO_ELEGIBLE`, entrada sin zona,
+rechazo de un vuelo que no corresponde al equipaje, deriva categórica sin
+reajuste, ajuste único del contexto, coincidencia exacta del margen y del umbral
+con `riesgo.evaluar`/`riesgo.puntuacion`, y ausencia de `pickle` o de archivos
+escritos.
 
 ## Perfiles retrospectivos por vuelo con K-Means (`api/ml/kmeans.py`, T24 · S7)
 
