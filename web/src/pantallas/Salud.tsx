@@ -1,6 +1,6 @@
 /**
- * Healthcheck (§5): `GET /api/v1/salud` no exige token, no lee el almacén y
- * responde con `meta.origen = "servicio"`. Se refresca con el polling de §9.
+ * Healthcheck del servicio (§5): `GET /api/v1/salud` no exige token, no lee la
+ * base de datos y responde con `meta.origen = "servicio"`.
  */
 import type { EstadoSalud } from "../api/esquema";
 import { INTERVALO_REPOSO_MS, usePolling } from "../api/usePolling";
@@ -19,22 +19,25 @@ export function Salud({ token }: { token: string }) {
 
   return (
     <Panel
-      titulo="Servicio"
+      eyebrow="Disponibilidad"
+      titulo="Estado del servicio"
       ruta="GET /api/v1/salud"
-      descripcion="Healthcheck público: informa que el proceso responde y la versión publicada."
+      descripcion="Verificación pública del proceso FastAPI."
       ariaBusy={cargando}
       manejadores={manejadores}
     >
       <Sobre<EstadoSalud> sobre={sobre} error={error} cargando={cargando}>
         {(datos, exitoso) => (
           <>
-            <dl className="datos">
-              <dt>estado</dt>
-              <dd>
-                <strong>{datos.estado}</strong>
-              </dd>
-              <dt>version</dt>
-              <dd>{datos.version}</dd>
+            <dl className="datos-resumen">
+              <div className="dato-par">
+                <dt>Estado</dt>
+                <dd>{datos.estado}</dd>
+              </div>
+              <div className="dato-par">
+                <dt>Versión publicada</dt>
+                <dd className="mono">{datos.version}</dd>
+              </div>
             </dl>
             <PieMeta meta={exitoso.meta} />
           </>

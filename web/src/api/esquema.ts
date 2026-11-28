@@ -94,6 +94,12 @@ export type SolicitudAvance = Esquemas["SolicitudAvance"];
 
 /** `datos` de `GET /api/v1/modelo/metricas` (§5.7). */
 export type MetricasModelo = Esquemas["MetricasModelo"];
+/** `datos` de `GET /api/v1/panel/decisiones` (agregado de decisiones humanas). */
+export type PanelDecisiones = Esquemas["PanelDecisiones"];
+/** Arco dirigido cerrado en una simulación what-if (`GET /api/v1/rampa/ruta`). */
+export type AristaCerrada = Esquemas["AristaCerrada"];
+/** `datos` de `GET /api/v1/rampa/ruta` (what-if de cierre de tramos, §6.1). */
+export type EvaluacionRuta = Esquemas["EvaluacionRuta"];
 /** `datos` de `GET /api/v1/vuelos/{vuelo_id}/perfil` (§5.8). */
 export type PerfilVuelo = Esquemas["PerfilVuelo"];
 /** `datos` de `GET /api/v1/salud` (§5). */

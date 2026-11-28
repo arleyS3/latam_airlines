@@ -1,5 +1,5 @@
 /**
- * Presentación única de los cinco estados de UI de §9, compartida por ambos
+ * Presentación única de los cinco estados de UI de §9, compartida por todos los
  * paneles: `cargando` (esqueleto), `datos`, `datos + avisos[]` (banda
  * informativa), `error` (`mensaje` + `traza_id` copiable) y `sin datos`
  * (mensaje explícito, nunca un panel vacío en silencio).
@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { ErrorApiRespuesta } from "../api/cliente";
 import type { Aviso, ErrorApi, Meta, SobreRespuesta } from "../api/esquema";
 import type { ErrorPolling } from "../api/usePolling";
+import { fechaCortaUtc } from "../pantallas/formato";
 
 /** Rama de éxito del sobre. */
 export type SobreExitoso<T> = Extract<SobreRespuesta<T>, { ok: true }>;
@@ -73,7 +74,7 @@ export function Sobre<T>({
 export function Esqueleto({ lineas = 3 }: { lineas?: number }) {
   return (
     <div className="esqueleto" role="status" aria-busy="true">
-      <span>Cargando…</span>
+      <span className="micro">Cargando…</span>
       {Array.from({ length: lineas }, (_, indice) => (
         <span className="esqueleto-linea" key={indice} aria-hidden="true" />
       ))}
@@ -89,7 +90,8 @@ export function BandaAvisos({ avisos }: { avisos: Aviso[] }) {
       <ul>
         {avisos.map((aviso) => (
           <li key={`${aviso.codigo}-${aviso.mensaje}`} data-nivel={aviso.nivel}>
-            <strong>{aviso.codigo}</strong> <span>{aviso.mensaje}</span>
+            <span className="aviso-codigo mono">{aviso.codigo}</span>{" "}
+            <span>{aviso.mensaje}</span>
           </li>
         ))}
       </ul>
@@ -125,39 +127,56 @@ export function BloqueError({
   return (
     <div className="error" role="alert">
       <p className="error-mensaje">{texto}</p>
-      <p className="error-detalle">
-        {error !== undefined && <span>{error.codigo}</span>}
-        {http !== undefined && http > 0 && <span> · HTTP {http}</span>}
-      </p>
+      {(error !== undefined || (http !== undefined && http > 0)) && (
+        <p className="error-detalle">
+          {error !== undefined && <span className="mono">{error.codigo}</span>}
+          {http !== undefined && http > 0 && <span className="mono"> · HTTP {http}</span>}
+        </p>
+      )}
       {traza !== undefined && (
-        <p className="error-traza">
-          <span>traza_id</span> <code>{traza}</code>{" "}
+        <div className="error-traza">
+          <span>
+            traza_id <code className="mono">{traza}</code>
+          </span>
           <button type="button" className="boton-secundario" onClick={() => void copiar()}>
             Copiar traza
           </button>
-          {copiado && <span className="copiado">copiada</span>}
-        </p>
+          {copiado && <span className="copiado">Copiada</span>}
+        </div>
       )}
     </div>
   );
 }
 
-/** Recordatorio explícito cuando aún no hay token de prueba configurado. */
+/** Recordatorio explícito cuando no hay sesión activa. */
 export function SinToken() {
-  return (
-    <p className="sin-datos">
-      Falta el token de Supabase Auth. Pégalo arriba (campo de prueba local) para consultar la API.
-    </p>
-  );
+  return <p className="sin-datos">{SIN_DATOS}</p>;
 }
 
-/** Pie del sobre con la procedencia de los datos, sin secretos. */
+/** Pie discreto con frescura visible y trazabilidad técnica plegable. */
 export function PieMeta({ meta }: { meta: Meta }) {
   return (
-    <p className="pie-meta">
-      <span>traza_id</span> <code>{meta.traza_id}</code> · <span>{meta.recurso}</span> · origen{" "}
-      {meta.origen} · datos {meta.version_datos}
-      {meta.corte_utc !== null && <> · corte {meta.corte_utc}</>}
-    </p>
+    <div className="pie-meta">
+      <div className="pie-meta-frescura">
+        <span className="punto-frescura" aria-hidden="true" />
+        <span>
+          {meta.corte_utc !== null
+            ? `Datos al corte ${fechaCortaUtc(meta.corte_utc)}`
+            : `Actualizado ${fechaCortaUtc(meta.generado_en)}`}
+        </span>
+        <span className="sep" aria-hidden="true">
+          ·
+        </span>
+        <span>versión {meta.version_datos}</span>
+      </div>
+
+      <details className="detalles-tecnicos">
+        <summary>Detalles técnicos</summary>
+        <p className="micro mono">
+          traza_id {meta.traza_id} · recurso {meta.recurso} · origen {meta.origen}
+          {meta.corte_utc !== null ? ` · corte ${meta.corte_utc}` : ""}
+        </p>
+      </details>
+    </div>
   );
 }

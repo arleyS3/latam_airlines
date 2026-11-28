@@ -32,7 +32,7 @@ function falso(): ClienteFalso {
 
 /** Doble de `fetch`: todo responde `304` sin cuerpo, así que no hay red ni datos. */
 function espiarFetch() {
-  const fetchFalso = vi.fn(async () => ({
+  const fetchFalso = vi.fn(async (_url: string, _init?: RequestInit) => ({
     status: 304,
     headers: { get: () => null },
     json: async () => ({}),
@@ -59,7 +59,7 @@ describe("App sin sesión", () => {
 
     render(<App />);
 
-    expect(await screen.findByRole("heading", { name: /entrá con tu correo/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^iniciar sesión$/i })).toBeInTheDocument();
     expect(fetchFalso).not.toHaveBeenCalled();
   });
 
@@ -139,16 +139,16 @@ describe("App por rol", () => {
     expect(await screen.findByRole("button", { name: /estado de mi equipaje/i })).toBeInTheDocument();
   });
 
-  it("entra al panel cuando el enlace mágico abre la sesión, avisando antes de redirigir", async () => {
+  it("entra al panel cuando el inicio de sesión abre la sesión, avisando antes de redirigir", async () => {
     espiarFetch();
     render(<App />);
-    await screen.findByRole("heading", { name: /entrá con tu correo/i });
+    await screen.findByRole("heading", { name: /^iniciar sesión$/i });
 
     act(() => {
       falso().emitir("SIGNED_IN", sesionCon({ rol: "pasajero" }));
     });
 
-    expect(screen.getByRole("heading", { name: /ya tenés una sesión abierta/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /ya tienes una sesión abierta/i })).toBeInTheDocument();
     expect(
       await screen.findByRole("button", { name: /estado de mi equipaje/i }, { timeout: 3000 }),
     ).toBeInTheDocument();
@@ -165,7 +165,7 @@ describe("App por rol", () => {
       fireEvent.click(screen.getByRole("button", { name: /cerrar sesión/i }));
     });
 
-    expect(await screen.findByRole("heading", { name: /entrá con tu correo/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^iniciar sesión$/i })).toBeInTheDocument();
     expect(screen.queryByText(/tu sesión venció/i)).not.toBeInTheDocument();
   });
 });
