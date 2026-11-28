@@ -15,7 +15,7 @@ export default defineConfig({
     // cruzada. No lo sustituyas por un comodín ni por una URL absoluta.
     proxy: {
       "/api/v1": {
-        target: "http://localhost:8000",
+        target: "https://api-production-045e7e10.up.railway.app",
         changeOrigin: true,
       },
     },

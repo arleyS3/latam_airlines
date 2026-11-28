@@ -32,6 +32,7 @@ import {
   ROLES,
   cerrarSesion,
   configuracion,
+  entrarConClave,
   leerSesion,
   limpiarTokenPegado,
   observarSesion,
@@ -258,7 +259,7 @@ describe("pedirEnlace", () => {
 
 describe("pedirConSesion", () => {
   function espiarFetch() {
-    const fetchFalso = vi.fn(async () => ({
+    const fetchFalso = vi.fn(async (_url: string, _init?: RequestInit) => ({
       status: 304,
       headers: { get: () => null },
       json: async () => ({}),
@@ -291,5 +292,27 @@ describe("pedirConSesion", () => {
       ErrorSesionVencida,
     );
     expect(fetchFalso).not.toHaveBeenCalled();
+  });
+});
+
+describe("entrarConClave", () => {
+  it("inicia sesión con correo y contraseña sin enviar correo", async () => {
+    falso().responderClave(null);
+
+    const resultado = await entrarConClave("  pasajero@ejemplo.test  ", "clave-prueba-123");
+
+    expect(resultado).toEqual({ tipo: "sesion" });
+    expect(falso().auth.signInWithPassword).toHaveBeenCalledWith({
+      email: "pasajero@ejemplo.test",
+      password: "clave-prueba-123",
+    });
+  });
+
+  it("clasifica credenciales inválidas sin exponer el mensaje crudo", async () => {
+    falso().responderClave({ message: "Invalid login credentials", status: 400 });
+
+    const resultado = await entrarConClave("pasajero@ejemplo.test", "mala");
+
+    expect(resultado).toEqual({ tipo: "error", codigo: "CREDENCIALES" });
   });
 });

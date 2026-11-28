@@ -42,6 +42,7 @@ export function sesionCon(
 export function crearClienteFalso(inicial: SesionFalsa | null = null) {
   let sesion = inicial;
   let errorDeEnlace: ErrorAccesoFalso | null = null;
+  let errorDeClave: ErrorAccesoFalso | null = null;
   let oyentes: ((evento: string, actual: SesionFalsa | null) => void)[] = [];
 
   const auth = {
@@ -61,6 +62,12 @@ export function crearClienteFalso(inicial: SesionFalsa | null = null) {
     signInWithOtp: vi.fn(
       async (_opciones: { email: string; options?: Record<string, unknown> }) => ({
         error: errorDeEnlace,
+      }),
+    ),
+    signInWithPassword: vi.fn(
+      async (_opciones: { email: string; password: string }) => ({
+        data: { session: errorDeClave === null ? sesion : null },
+        error: errorDeClave,
       }),
     ),
     signOut: vi.fn(async () => {
@@ -83,6 +90,10 @@ export function crearClienteFalso(inicial: SesionFalsa | null = null) {
     /** Fija el error que devolverá el próximo `signInWithOtp`. */
     responderEnlace(error: ErrorAccesoFalso | null) {
       errorDeEnlace = error;
+    },
+    /** Fija el error que devolverá el próximo `signInWithPassword`. */
+    responderClave(error: ErrorAccesoFalso | null) {
+      errorDeClave = error;
     },
     /** Cuántos oyentes quedan suscritos (para comprobar la baja). */
     oyentes() {

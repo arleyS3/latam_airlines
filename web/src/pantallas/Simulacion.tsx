@@ -1,9 +1,9 @@
 /**
- * Panel del operador · avance manual de la simulación (§5.5).
+ * Avance manual de la simulación operativa (§5.5 · `T8`).
  *
- * `POST /api/v1/simulacion/avanzar` exige `Idempotency-Key` UUID v4. La
- * pantalla muestra `paso` e `idempotente` y permite repetir la misma clave con
- * el mismo cuerpo (no-op idempotente) o con otra carga (409).
+ * Usa la misma función SQL que la agenda periódica `pg_cron` en pasos de 5 min.
+ * Presenta controles limpios y guarda las pruebas de idempotencia/409 en un
+ * bloque plegable.
  */
 import { useState } from "react";
 
@@ -13,7 +13,7 @@ import type { ErrorPolling } from "../api/usePolling";
 import { nuevaClaveIdempotencia } from "../componentes/idempotencia";
 import { Panel } from "../componentes/Panel";
 import { PieMeta, SinToken, Sobre } from "../componentes/Sobre";
-import { fechaUtc, RUTA_SIMULACION, siNo } from "./formato";
+import { fechaCortaUtc, numero, RUTA_SIMULACION, siNo } from "./formato";
 
 type Envio = { clave: string; cuerpo: SolicitudAvance };
 
@@ -49,7 +49,9 @@ export function Simulacion({ token }: { token: string }) {
       setSobre(resultado.tipo === "datos" ? resultado.sobre : null);
     } catch (causa: unknown) {
       setSobre(null);
-      setError(causa instanceof Error ? causa : new Error("Fallo de red al avanzar la simulación."));
+      setError(
+        causa instanceof Error ? causa : new Error("Fallo de red al avanzar la simulación."),
+      );
     } finally {
       setEnviando(false);
     }
@@ -59,15 +61,33 @@ export function Simulacion({ token }: { token: string }) {
 
   return (
     <Panel
+      eyebrow="Reloj operativo"
       titulo="Simulación de demostración"
       ruta="POST /api/v1/simulacion/avanzar"
-      descripcion="Mueve el reloj en intervalos de 5 minutos: pasos entre 1 y 100000 y hasta_utc solo recorta el avance."
+      descripcion="Avanza el reloj de la operación en franjas de 5 minutos usando la misma función que ejecuta pg_cron."
       ariaBusy={enviando}
     >
       {token === "" ? (
         <SinToken />
       ) : (
         <>
+          <div className="chips" aria-label="Atajos de pasos">
+            {[
+              { valor: "1", texto: "+1 paso (5 min)" },
+              { valor: "3", texto: "+3 pasos (15 min)" },
+              { valor: "6", texto: "+6 pasos (30 min)" },
+            ].map((atajo) => (
+              <button
+                type="button"
+                key={atajo.valor}
+                className="chip"
+                onClick={() => setPasos(atajo.valor)}
+              >
+                {atajo.texto}
+              </button>
+            ))}
+          </div>
+
           <form
             className="formulario"
             onSubmit={(evento) => {
@@ -79,7 +99,7 @@ export function Simulacion({ token }: { token: string }) {
             }}
           >
             <label className="campo">
-              pasos
+              Pasos a avanzar (5 min c/u)
               <input
                 type="number"
                 min={1}
@@ -88,92 +108,112 @@ export function Simulacion({ token }: { token: string }) {
                 onChange={(evento) => setPasos(evento.target.value)}
               />
             </label>
-            <label className="campo">
-              hasta_utc (opcional)
-              <input
-                value={hasta}
-                onChange={(evento) => setHasta(evento.target.value)}
-                placeholder="2026-07-02T00:40:00Z"
-                spellCheck={false}
-              />
-            </label>
-            {cuerpo === null && (
-              <p className="sin-datos">pasos debe ser un entero entre 1 y 100000.</p>
-            )}
+
             <div className="acciones">
-              <button type="submit" className="boton" disabled={enviando || cuerpo === null}>
-                {enviando ? "Avanzando…" : "Avanzar"}
-              </button>
               <button
-                type="button"
-                className="boton-secundario"
-                disabled={ultimo === null || enviando}
-                onClick={() => {
-                  if (ultimo !== null) void avanzar(ultimo);
-                }}
+                type="submit"
+                className="boton-primario"
+                disabled={enviando || cuerpo === null}
               >
-                Repetir misma clave y cuerpo
+                {enviando ? "Avanzando reloj…" : "Avanzar simulación"}
               </button>
-              <button
-                type="button"
-                className="boton-secundario"
-                disabled={ultimo === null || enviando}
-                onClick={() => {
-                  if (ultimo === null) return;
-                  void avanzar({
-                    clave: ultimo.clave,
-                    cuerpo: {
-                      ...ultimo.cuerpo,
-                      pasos: ultimo.cuerpo.pasos === 1 ? 2 : 1,
-                    },
-                  });
-                }}
-              >
-                Forzar 409: misma clave, otro cuerpo
-              </button>
+              {cuerpo === null && (
+                <span className="micro">Ingresa un número entero entre 1 y 100 000.</span>
+              )}
             </div>
-            <p className="clave-idempotencia">
-              <span>Idempotency-Key</span> <code>{clave}</code>
-            </p>
+
+            <details className="detalles-tecnicos campo-ancho">
+              <summary>Tope temporal y opciones de idempotencia</summary>
+              <div className="formulario">
+                <label className="campo">
+                  Tope hasta_utc (opcional, solo recorta)
+                  <input
+                    value={hasta}
+                    onChange={(evento) => setHasta(evento.target.value)}
+                    placeholder="2026-07-02T00:40:00Z"
+                    spellCheck={false}
+                  />
+                </label>
+              </div>
+              <p className="micro">
+                Idempotency-Key: <code className="mono">{clave}</code>
+              </p>
+              <div className="acciones">
+                <button
+                  type="button"
+                  className="boton-quiet"
+                  disabled={ultimo === null || enviando}
+                  onClick={() => {
+                    if (ultimo !== null) void avanzar(ultimo);
+                  }}
+                >
+                  Repetir misma clave y cuerpo
+                </button>
+                <button
+                  type="button"
+                  className="boton-quiet"
+                  disabled={ultimo === null || enviando}
+                  onClick={() => {
+                    if (ultimo === null) return;
+                    void avanzar({
+                      clave: ultimo.clave,
+                      cuerpo: {
+                        ...ultimo.cuerpo,
+                        pasos: ultimo.cuerpo.pasos === 1 ? 2 : 1,
+                      },
+                    });
+                  }}
+                >
+                  Probar conflicto 409
+                </button>
+              </div>
+            </details>
           </form>
 
           <Sobre<AvanceSimulacion>
             sobre={sobre}
             error={error}
             cargando={enviando}
-            mensajeSinRespuesta="Todavía no se avanzó la simulación desde esta pantalla."
+            mensajeSinRespuesta="Todavía no se avanzó la simulación desde esta sesión."
           >
             {(datos, exitoso) => (
               <>
-                <dl className="datos">
-                  <dt>simulacion_id</dt>
-                  <dd>{datos.simulacion_id}</dd>
-                  <dt>paso</dt>
-                  <dd>
-                    <strong>{datos.paso}</strong>
-                  </dd>
-                  <dt>reloj_utc</dt>
-                  <dd>{fechaUtc(datos.reloj_utc)}</dd>
-                  <dt>estado</dt>
-                  <dd>{datos.estado}</dd>
-                  <dt>idempotente</dt>
-                  <dd>
-                    <strong>{siNo(datos.idempotente)}</strong>
-                    {datos.idempotente
-                      ? " · la clave se repitió y no se volvió a escribir"
-                      : " · ejecución real de esta clave"}
-                  </dd>
-                  <dt>eventos_generados</dt>
-                  <dd>{datos.eventos_generados}</dd>
-                  <dt>alertas_generadas</dt>
-                  <dd>{datos.alertas_generadas}</dd>
-                  <dt>proximo_paso_utc</dt>
-                  <dd>
-                    {datos.proximo_paso_utc === null
-                      ? "sin próximo paso: simulación TERMINAL"
-                      : fechaUtc(datos.proximo_paso_utc)}
-                  </dd>
+                <div className="kpi-grid">
+                  <div className="kpi-card">
+                    <span className="kpi-etiqueta">Paso actual</span>
+                    <span className="kpi-valor">{numero(datos.paso)}</span>
+                    <span className="kpi-sub">Estado: {datos.estado}</span>
+                  </div>
+                  <div className="kpi-card">
+                    <span className="kpi-etiqueta">Reloj operativo</span>
+                    <span className="kpi-valor">{fechaCortaUtc(datos.reloj_utc)}</span>
+                    <span className="kpi-sub">
+                      Próximo:{" "}
+                      {datos.proximo_paso_utc === null
+                        ? "Terminal"
+                        : fechaCortaUtc(datos.proximo_paso_utc)}
+                    </span>
+                  </div>
+                  <div className="kpi-card">
+                    <span className="kpi-etiqueta">Eventos generados</span>
+                    <span className="kpi-valor">{numero(datos.eventos_generados)}</span>
+                    <span className="kpi-sub">
+                      Alertas directas: {numero(datos.alertas_generadas)}
+                    </span>
+                  </div>
+                </div>
+
+                <dl className="datos-resumen">
+                  <div className="dato-par">
+                    <dt>Simulación</dt>
+                    <dd className="mono">{datos.simulacion_id}</dd>
+                  </div>
+                  <div className="dato-par">
+                    <dt>Respuesta idempotente</dt>
+                    <dd>{siNo(datos.idempotente)}</dd>
+                  </div>
                 </dl>
+
                 <PieMeta meta={exitoso.meta} />
               </>
             )}
