@@ -96,14 +96,16 @@ siempre coincide con el orden de dependencia.
 | 14 | `014_operador_asignacion.sql` | Registro de operadores (`public.operador`), las columnas del reparto (`alerta.asignada_a`/`asignada_en`), el alta `public.registrar_operador(uuid, text, boolean)`, el despacho `public.asignar_alertas(integer)` y su activación `public.activar_cron_asignacion()`. Va **después de `008`** porque reutiliza `public.cron_identidad_confiable(text)`; **no agenda nada** al aplicarse. |
 | 15 | `015_detector_alertas.sql` | Detector derivado del flujo de eventos: reemplaza la entrada de generación de `010` (que deja de crear casos y alertas), instala `public.detectar_alertas()` con sus reglas, cupos 3/6 y deduplicación, más su activación `public.activar_cron_deteccion()`. Va **después de `010`** y de `011`; **no agenda nada** al aplicarse. |
 | 16 | `016_nombre_zona.sql` | `seguridad.nombre_zona(text, text)` (`security definer`: una fila por consulta, nunca el catálogo) para que el canal de pasajeros nombre la zona de su última lectura, con `EXECUTE` para `api_app` y revocada a `public`. Va **después de `002`** y, por posición en la cadena, **después de `015`**: se apoya en `seguridad.equipaje_visible(text)` y `seguridad.corte_utc()` de `002` y no usa objetos de `015`. |
-| 17 | `017_documento_conocimiento.sql` | Muda el catálogo del Copiloto a `public.documento_conocimiento` y su lectura acotada. Última unidad de datos de la cadena. |
-| 18 | `019_riesgo_simulacion.sql` | Puntaje vivo de la simulación (S2 · T3): procedencia `SIMULACION_VIVO`/`vivo`, candidatos acotados, publicador sin tiempos del llamador y lector del panel con la rama viva. Va **después de `004`, `005`, `007` y `010`** (reloj del generador) y, por posición, después de `017`. Reaplicarla es seguro. Ver `api/datos/RIESGO.md` §9. |
+| 17 | `017_documento_conocimiento.sql` | Muda el catálogo del Copiloto a `public.documento_conocimiento` y su lectura acotada. |
+| 18 | `018_verdad_simulacion.sql` | Verdad del simulador: reemplaza `public.avanzar_simulacion_generador(...)` —la de `015`— para que escriba en `interno.verdad_simulacion` la etiqueta de cada maleta que fabrica, en la misma transacción que el hecho, y rellena con `fuente = 'RECONSTRUCCION'` la de las maletas ya fabricadas. **Va después de `015`** (falla cerrada con `LAT06` sin ella) y, por posición, al final: es el paso 18 del plan de `api/datos/aplicar_esquema.sh`. Reaplicarla es seguro. Ver `api/datos/GENERADOR.md` §14. |
+| 19 | `019_riesgo_simulacion.sql` | Puntaje vivo de la simulación (S2 · T3): procedencia `SIMULACION_VIVO`/`vivo`, candidatos acotados, publicador sin tiempos del llamador y lector del panel con la rama viva. Va **después de `004`, `005`, `007` y `010`** (reloj del generador) y, por posición, después de `018`. **No está en el plan del instalador**: se aplica como paso independiente (§2.1). Reaplicarla es seguro. Ver `api/datos/RIESGO.md` §9. |
 
 ### 2.1 Aplicar `019` mientras el instalador no la incluye
 
-`api/datos/aplicar_esquema.sh` **todavía no** enumera
-`019_riesgo_simulacion.sql` (la integración del instalador está en T1, pendiente
-de decisión). Mientras tanto, el orden de despliegue es:
+`api/datos/aplicar_esquema.sh` enumera las migraciones hasta
+`018_verdad_simulacion.sql` (paso 18) y **no** incluye
+`019_riesgo_simulacion.sql`: su integración en el instalador no está aprobada y
+sigue pendiente. Mientras tanto, el orden de despliegue es:
 
 ```bash
 # una sola sesión de psql, con el mismo rol confiable del plan (APLICAR_DSN);
@@ -117,12 +119,11 @@ APLICAR_DSN='<dsn del rol confiable>'   psql "$APLICAR_DSN" -v ON_ERROR_STOP=1 -
 - La migración es idempotente: reaplicarla solo reemplaza funciones, recrea las
   dos restricciones de procedencia y repite concesiones; no crea tablas ni
   reescribe filas.
-- **Delta de integración pendiente (no aplicado aquí).** Cuando T1 desbloquee el
-  instalador, el cambio es una entrada más en `ORDEN_MIGRACIONES`
-  (`019_riesgo_simulacion`, después de `017_documento_conocimiento`), su
-  actualización de `TOTAL_MIGRACIONES`/ayuda y la fila de este documento. No se
-  toca el hunk del instalador ni `api/datos/aplicar_esquema.sh` en esta
-  rebanada.
+- **Delta de integración pendiente (no aplicado aquí).** El cambio sería una
+  entrada más en `ORDEN_MIGRACIONES` (`019_riesgo_simulacion`, después de
+  `018_verdad_simulacion`), su actualización de `TOTAL_MIGRACIONES`/ayuda y la
+  fila de este documento. `018` ya está cableada y verificada: es el paso 18 del
+  plan que imprime `--seco`.
 
 Comprobaciones antes de aplicar:
 

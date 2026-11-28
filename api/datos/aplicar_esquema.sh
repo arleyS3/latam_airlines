@@ -72,6 +72,15 @@ ORDEN_MIGRACIONES+=(016_nombre_zona)
 # dependencia (la cadena es aditiva y no se reordena).
 ORDEN_MIGRACIONES+=(017_documento_conocimiento)
 
+# `018_verdad_simulacion.sql` entra **siempre** y cierra la cadena: reemplaza
+# `public.avanzar_simulacion_generador(...)` entera —la misma entrada que
+# instalaron `010` y `015`— para que la generación escriba en
+# `interno.verdad_simulacion` la etiqueta de cada maleta que fabrica, en la
+# misma transacción que el hecho (`api/datos/GENERADOR.md` §14). Aplicarla antes
+# de `015` falla cerrada con LAT06; después de todas, por posición, porque la
+# cadena es aditiva y no se reordena.
+ORDEN_MIGRACIONES+=(018_verdad_simulacion)
+
 readonly ORDEN_MIGRACIONES
 readonly TOTAL_MIGRACIONES="${#ORDEN_MIGRACIONES[@]}"
 
@@ -102,19 +111,25 @@ Qué hace, en orden:
      conectar.
   2. Aplica cada archivo del plan con una sesión de `psql` por archivo y
      ON_ERROR_STOP=1: 001, 002, 003, 004, 005, 006, 007, 009, 010, 008, 011,
-     012, 013, 014, 015 (cuando existe), 016 y 017. El orden no es el numérico:
-     010 va antes que 008 porque la agenda llama a
+     012, 013, 014, 015 (cuando existe), 016, 017 y 018. El orden no es el
+     numérico: 010 va antes que 008 porque la agenda llama a
      `public.avanzar_simulacion_generador(...)`; 014 va después de 008 porque
      reutiliza `public.cron_identidad_confiable(text)`, 015 va después de 010
      porque reemplaza su función de generación, 016 va después de 002 porque
-     publica la función de la zona sobre las suyas, y 017 va al final porque
-     muda el catálogo del Copiloto del archivo a la tabla (última unidad de
-     datos, sin dependencias de las anteriores).
+     publica la función de la zona sobre las suyas, 017 muda el catálogo del
+     Copiloto del archivo a la tabla y 018 cierra la cadena porque reemplaza
+     otra vez esa misma función de generación y le añade la escritura de la
+     verdad del simulador (aplicarla sin 015 falla cerrada con LAT06).
   3. Se detiene en el primer fallo, nombrando el archivo que falló. La
      transacción de ese archivo se revierte al cerrar la sesión: no queda estado
      a medias y no hace falta repetir los anteriores.
   4. Al terminar, imprime una consulta de verificación (tablas de `public`,
-     tablas de `interno` y funciones clave) para comprobar la cadena aplicada.
+     tablas de `interno`, funciones clave y si el generador instalado escribe la
+     verdad de 018, no solo si la tabla existe) para comprobar la cadena
+     aplicada.
+
+Fuera del plan: `019_riesgo_simulacion.sql` no forma parte de esta cadena; se
+aplica como paso independiente (api/datos/DESPLIEGUE.md §2.1).
 
 Requisitos previos que este script no hace (ver APLICACION.md §1):
   habilitar `pg_cron` en el proyecto (con `cron.database_name` igual a la base
@@ -152,9 +167,13 @@ listar_plan() {
     printf 'Al final van 014 (despacho de alertas: reutiliza la guarda de identidad\n'
     printf 'de 008), 015 (detector: reemplaza la función de 010 y usa las alertas\n'
     printf 'de 011; entra cuando el archivo existe), 016 (nombre de la zona: se\n'
-    printf 'apoya en las funciones de 002 y va siempre, al final) y 017 (catálogo\n'
+    printf 'apoya en las funciones de 002 y va siempre, al final), 017 (catálogo\n'
     printf 'del Copiloto: la tabla que reemplaza al archivo en la petición, sin\n'
-    printf 'dependencias de las anteriores).\n'
+    printf 'dependencias de las anteriores) y 018 (verdad del simulador: reemplaza\n'
+    printf 'la función que instala 015 y solo 015, así que va después de esa y, por\n'
+    printf 'posición, al final; falla cerrada con LAT06 sin 015).\n'
+    printf 'Fuera del plan queda 019_riesgo_simulacion.sql: se aplica como paso\n'
+    printf 'independiente (api/datos/DESPLIEGUE.md §2.1).\n'
 
     [ "$faltantes" -eq 0 ]
 }
@@ -200,6 +219,14 @@ el mismo rol confiable):
     -- tablas del esquema interno (nunca legibles por api_app)
     to_regclass('interno.perfil_vuelo')              as perfil_vuelo,
     to_regclass('interno.verdad_simulacion')         as verdad_simulacion,
+    -- verdad del simulador (018): la tabla existe desde 001, así que su sola
+    -- presencia no dice nada. Lo que dice que 018 está aplicada es que la
+    -- función de generación viva escribe en ella; sin 018 devuelve false.
+    -- `pg_get_functiondef` es de solo lectura.
+    position('interno.verdad_simulacion' in coalesce(
+        pg_get_functiondef(to_regprocedure(
+          'public.avanzar_simulacion_generador(integer,text,text,text,timestamptz,timestamptz)')
+    ), '')) > 0                                     as generador_escribe_verdad,
     -- funciones clave
     to_regprocedure('public.inicializar_simulacion()')          as fn_inicializar,
     to_regprocedure('public.avanzar_simulacion(integer,text,text,text,timestamptz)')
@@ -252,8 +279,8 @@ el mismo rol confiable):
     )                                                           as documentos_api_app;
 
 Esperado: ninguna columna en NULL, `alerta_asignacion` en 2 y
-`zona_api_app`, `zona_public_cerrada` y `documentos_api_app` en true. Un NULL
-dice qué archivo falta (vuelo → 001,
+`zona_api_app`, `zona_public_cerrada`, `documentos_api_app` y
+`generador_escribe_verdad` en true. Un NULL dice qué archivo falta (vuelo → 001,
 alerta → 003, simulacion → 004, puntaje_riesgo → 005, consulta → 006,
 publicacion → 007, generador → 010, activacion → 008, decision → 011,
 metricas → 012, perfil_vuelo → 013, operador / alerta_asignacion /
@@ -262,7 +289,11 @@ fn_detector / fn_activacion_deteccion → 015, fn_nombre_zona → 016,
 base_conocimiento / documento_conocimiento / fn_documentos → 017); con 016
 ausente, `zona_api_app` queda en false y `zona_public_cerrada` en true, porque no
 hay objeto sobre el que conceder ni cerrar nada. Con 017 ausente, `fn_documentos`
-es NULL y `documentos_api_app` queda en false.
+es NULL y `documentos_api_app` queda en false. `generador_escribe_verdad` es la
+columna que no se puede falsear con la presencia de otra migración:
+`interno.verdad_simulacion` existe desde `001`, y sin `018` la función de
+generación vigente no menciona la tabla y la columna sale en false (no NULL: la
+función existe desde `010`).
 SQL
 }
 

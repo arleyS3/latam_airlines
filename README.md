@@ -50,12 +50,12 @@ es [APLICACION.md](api/datos/APLICACION.md): dos comandos, dos credenciales
 
 ## Estado: repositorio frente al despliegue
 
-- **018 · verdad del simulador.** Está en el árbol y **activa en la base
-  consultada** del piloto; la integración del instalador sigue pendiente de
-  revisión. Comprueba tu plan con `aplicar_esquema.sh --seco`. Si aprovisionas
-  desde cero, aplica
-  [018_verdad_simulacion.sql](api/migraciones/018_verdad_simulacion.sql) después
-  de la cadena, en el orden de [GENERADOR.md](api/datos/GENERADOR.md) §2 y §14.
+- **018 · verdad del simulador.** Es el paso 18, el último, del plan de
+  `aplicar_esquema.sh`: el generador escribe la etiqueta de cada maleta que
+  fabrica y la migración rellena la de las ya fabricadas. Esa escritura ya está
+  activa en la base consultada del piloto; el repositorio se alinea con ese
+  estado y este cambio no escribe nada nuevo allí
+  ([GENERADOR.md](api/datos/GENERADOR.md) §14).
 - **019 · puntaje vivo.** Se aplica hoy de forma independiente
   ([DESPLIEGUE.md](api/datos/DESPLIEGUE.md) §2.1). El trabajo periódico tiene
   imagen y agenda propias ([railway.toml](api/ml/railway.toml),
