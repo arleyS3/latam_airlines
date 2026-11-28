@@ -96,7 +96,7 @@ _MICROSEGUNDO = timedelta(microseconds=1)
 _PATRON_ENTERO = re.compile(r"[+-]?[0-9]+")
 #: Formato de identificador de §4.2. Se repite aquí porque el cursor puede
 #: nombrar una alerta que ya no esté en la página, antes de cualquier consulta.
-_PATRON_ALERTA = re.compile(r"^ALT-[0-9]{5}$")
+_PATRON_ALERTA = re.compile(r"^ALT-(?:[0-9]{5}|9[0-9]{12})$")
 #: Rango de prioridad derivado del catálogo: ``ALTA`` (índice 0) primero.
 _RANGO_PRIORIDAD = {prioridad: rango for rango, prioridad in enumerate(PRIORIDADES)}
 

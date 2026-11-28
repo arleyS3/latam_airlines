@@ -192,7 +192,7 @@ RELACIONES_LEIDAS: tuple[str, ...] = (
 )
 
 #: Formato del path de §5.4.
-PATRON_ALERTA = re.compile(r"^ALT-\d{5}$")
+PATRON_ALERTA = re.compile(r"^ALT-(?:\d{5}|9\d{12})$")
 
 #: Formato del identificador de nodo del grafo (``SCL01``…``LIM07``, §6.1).
 PATRON_NODO = re.compile(r"^[A-Z]{3}\d{2}$")

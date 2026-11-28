@@ -152,9 +152,9 @@ PLANTILLA_MOTIVO_NEUTRAL = (
     "rampa."
 )
 
-_PATRON_ALERTA = re.compile(r"^ALT-\d{5}$")
-_PATRON_EQUIPAJE = re.compile(r"^BAG-\d{6}$")
-_PATRON_VUELO = re.compile(r"^VUE-\d{4}$")
+_PATRON_ALERTA = re.compile(r"^ALT-(?:\d{5}|9\d{12})$")
+_PATRON_EQUIPAJE = re.compile(r"^BAG-(?:\d{6}|9\d{12})$")
+_PATRON_VUELO = re.compile(r"^VUE-(?:\d{4}|9\d{10})$")
 
 
 class ErrorDetalle(ValueError):

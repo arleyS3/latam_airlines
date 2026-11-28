@@ -1307,7 +1307,7 @@
             "type": "string"
           },
           "vuelo_id": {
-            "pattern": "^VUE-\\d{4}$",
+            "pattern": "^VUE-(?:\\d{4}|9\\d{10})$",
             "title": "Vuelo Id",
             "type": "string"
           }
@@ -2384,7 +2384,7 @@
             "required": true,
             "schema": {
               "description": "Código del equipaje, con formato `BAG-######`.",
-              "pattern": "^BAG-\\d{6}$",
+              "pattern": "^BAG-(?:\\d{6}|9\\d{12})$",
               "title": "Codigo",
               "type": "string"
             }
@@ -2887,7 +2887,7 @@
             "required": true,
             "schema": {
               "description": "Identificador de la alerta, con formato `ALT-#####`.",
-              "pattern": "^ALT-\\d{5}$",
+              "pattern": "^ALT-(?:\\d{5}|9\\d{12})$",
               "title": "Alerta Id",
               "type": "string"
             }
@@ -3008,7 +3008,7 @@
             "required": true,
             "schema": {
               "description": "Identificador de la alerta, con formato `ALT-#####`.",
-              "pattern": "^ALT-\\d{5}$",
+              "pattern": "^ALT-(?:\\d{5}|9\\d{12})$",
               "title": "Alerta Id",
               "type": "string"
             }
@@ -3127,7 +3127,7 @@
             "required": true,
             "schema": {
               "description": "Identificador de la alerta, con formato `ALT-#####`.",
-              "pattern": "^ALT-\\d{5}$",
+              "pattern": "^ALT-(?:\\d{5}|9\\d{12})$",
               "title": "Alerta Id",
               "type": "string"
             }
@@ -3628,7 +3628,7 @@
             "required": true,
             "schema": {
               "description": "Identificador del vuelo, con formato `VUE-####`.",
-              "pattern": "^VUE-\\d{4}$",
+              "pattern": "^VUE-(?:\\d{4}|9\\d{10})$",
               "title": "Vuelo Id",
               "type": "string"
             }

@@ -31,7 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.contrato.modelo import PATRON_INSTANTE
 
 #: Formato del path y del campo ``vuelo_id`` (§4.2).
-PATRON_VUELO = r"^VUE-\d{4}$"
+PATRON_VUELO = r"^VUE-(?:\d{4}|9\d{10})$"
 #: Formato del protocolo del lote: ``kmeans++/semilla42/n_init50/sklearn1.9.1``
 #: (el mismo ``CHECK`` de ``013_perfil_vuelo.sql``; el ``+`` es del nombre del
 #: algoritmo).

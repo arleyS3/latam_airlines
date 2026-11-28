@@ -626,6 +626,16 @@ class PruebasRegistroAutorizado(unittest.TestCase):
                 centinela.cargar_grafo(DIR_DATOS),
             )
 
+    def test_acepta_identificadores_del_generador_vivo(self) -> None:
+        alerta = _alerta(
+            alerta_id="ALT-9261127140002",
+            equipaje_id="BAG-9261127183031",
+            vuelo_id="VUE-92611271830",
+        )
+        self.assertEqual(alerta.alerta_id, "ALT-9261127140002")
+        self.assertEqual(alerta.equipaje_id, "BAG-9261127183031")
+        self.assertEqual(alerta.vuelo_id, "VUE-92611271830")
+
 
 class PruebasCapaPura(unittest.TestCase):
     """Capa pura: sin SQL, sin HTTP, sin auth y sin dependencias nuevas."""
