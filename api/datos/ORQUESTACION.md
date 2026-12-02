@@ -109,6 +109,15 @@ Todo lo demás corre dentro del despliegue. La **única** salida a un tercero es
 - Las guardas de canal corren **antes** del proveedor: una pregunta rechazada no
   genera ninguna petición externa (`ESTRUCTURADO`).
 
+**Alcance real del clasificador (revisión de `d432644`).**
+`orquestador._clasificar` utiliza `resultado.modo`, no `resultado.clave`.
+La recuperación TF-IDF selecciona la cita independientemente y
+`componer_respuesta_mixta` vuelve a resolver la recuperación local.
+El modo `CLASIFICADOR_EXTERNO` indica una clasificación válida del proveedor,
+no que su clave haya determinado el documento final. No hay RAG generativo.
+Aunque los servicios de composición no escriben, la ruta HTTP registra la
+consulta mediante el repositorio y `registrar_consulta`.
+
 ## 5. Reglas que nunca cruzan de canal
 
 | Regla | Código | Efecto |

@@ -1,5 +1,7 @@
 # ODD · Cierre de los huecos auditados (LATAM Equipaje)
 
+> **Actualización 2026-12-02 (`d432644`):** se conserva el historial de auditoría. T1, T2, T3 y T5 tienen código versionado; T3 ya tiene `ResumenDecisiones` integrado en `Alertas.tsx`. T4 tiene publicador y cargador, sin confirmar la carga de métricas en despliegue. T6 dispone del camino de inferencia viva mediante 019 y el worker, pendiente de aceptación. T8: 018 ya está en el instalador; 019 y el cargador portable de métricas siguen como pasos independientes. T9 queda fuera del cierre recomendado, salvo aprobación de vigilancia continua del modelo. Ver [CIERRE.md](../../api/datos/CIERRE.md). No se ejecutaron pruebas ni migraciones en esta actualización.
+
 | Campo | Valor |
 |---|---|
 | Documento | ODD de seguimiento del cierre de los huecos de código y de las correcciones del relato |

@@ -3,8 +3,8 @@
 Piloto **académico** de simulación de equipaje SCL→LIM (jul–sep 2026, semilla de
 10 000 equipajes). Los datos son simulados: **no son una exportación de LATAM**,
 no hay operación real ni datos personales, y no se atribuyen tasas ni métricas a
-la aerolínea. El repositorio implementa el backend y su evaluación; el frontend
-(`web/`) y los despliegues no se verifican en este documento.
+la aerolínea. El repositorio contiene el backend, el worker SVM, los notebooks, las pruebas y
+el frontend React (`web/`), desplegado desde el [fork de colaboración](https://github.com/Jenss-UNI/latam_airlines).
 
 Servicio FastAPI en `/api/v1` con sobre único: salud en `/api/v1/salud`, contrato
 en `/api/v1/openapi.json` y Swagger en `/api/v1/docs`
@@ -59,13 +59,27 @@ es [APLICACION.md](api/datos/APLICACION.md): dos comandos, dos credenciales
 - **019 · puntaje vivo.** Se aplica hoy de forma independiente
   ([DESPLIEGUE.md](api/datos/DESPLIEGUE.md) §2.1). El trabajo periódico tiene
   imagen y agenda propias ([railway.toml](api/ml/railway.toml),
-  [DESPLIEGUE.md](api/datos/DESPLIEGUE.md) §3.1), pero **no está desplegado
-  aquí**: el repositorio lo deja listo, no garantiza que corra.
+  [DESPLIEGUE.md](api/datos/DESPLIEGUE.md) §3.1), y GitHub reporta un despliegue satisfactorio del worker para `d432644`.
+  La aplicación efectiva de 019, la ejecución periódica y los puntajes en la
+  base aún requieren aceptación operativa.
 - **Alcance servido.** Once rutas bajo `/api/v1`: el pasajero recibe estado y
   procedimiento; el operador recibe alertas, decisión y, cuando corresponde, el
-  margen. El generador alimenta la operación viva; los lotes de ML siguen siendo
-  offline ([RIESGO.md](api/datos/RIESGO.md),
+  margen. El generador alimenta la operación viva; la inferencia SVM se ejecuta mediante un trabajo programado; el entrenamiento
+  y perfilado K-Means siguen siendo procesos offline ([RIESGO.md](api/datos/RIESGO.md),
   [GENERADOR.md](api/datos/GENERADOR.md)).
+
+### Evidencia de despliegue (2026-12-02)
+
+El commit [`d432644`](https://github.com/arleyS3/latam_airlines/commit/d432644d273c9bb26fd41ea41be1e0866aa652b1) estaba sincronizado entre el original y el fork. GitHub registró:
+
+| Componente | Repositorio | Estado reportado |
+|---|---|---|
+| FastAPI | Original | Railway: success |
+| Worker SVM | Original | Railway: success |
+| Frontend React | Fork | Vercel: success (dos proyectos) |
+
+Los estados no certifican la aceptación funcional, las migraciones, los cron
+ni el dominio público definitivo. Ver [CIERRE.md](api/datos/CIERRE.md).
 
 ## Runbooks
 
@@ -79,6 +93,8 @@ es [APLICACION.md](api/datos/APLICACION.md): dos comandos, dos credenciales
 | Lotes de ML (SVM y KMeans) | [api/ml/README.md](api/ml/README.md) |
 | Compuerta y evidencia | [EVALUACION.md](api/datos/EVALUACION.md) |
 | Contrato OpenAPI | [OPENAPI.md](api/datos/OPENAPI.md) |
+| Frontend y acceso | [web/README.md](web/README.md) |
+| Cierre y aceptación | [CIERRE.md](api/datos/CIERRE.md) |
 
 ## Pruebas
 
