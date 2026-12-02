@@ -110,7 +110,9 @@ sigue pendiente. Mientras tanto, el orden de despliegue es:
 ```bash
 # una sola sesión de psql, con el mismo rol confiable del plan (APLICAR_DSN);
 # nunca con el login del API.
-APLICAR_DSN='<dsn del rol confiable>'   psql "$APLICAR_DSN" -v ON_ERROR_STOP=1 -f api/migraciones/019_riesgo_simulacion.sql
+# Cargar APLICAR_DSN previamente desde el entorno seguro de la terminal.
+: "${APLICAR_DSN:?Falta el DSN del rol confiable}"
+psql "$APLICAR_DSN" -v ON_ERROR_STOP=1 -f api/migraciones/019_riesgo_simulacion.sql
 ```
 
 - Se aplica **después** de la cadena vigente (que ya incluye `004`, `005`,
@@ -427,6 +429,20 @@ Reglas del despliegue:
   panel de operadores solo muestra puntajes de alertas posteriores a la
   observación. No hay endpoint nuevo ni cambio de contrato en el API.
 
+
+### 3.2 Frontend desde el fork de colaboración
+
+En Vercel, conectar [Jenss-UNI/latam_airlines](https://github.com/Jenss-UNI/latam_airlines),
+usar directorio raíz `web/`, compilación `npm run build` y salida `dist/`.
+Definir `VITE_API_BASE_URL` con el origen HTTPS de Railway (sin `/api/v1`),
+`VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` con valores públicos de Auth.
+Agregar el origen HTTPS exacto del frontend a `LATAM_ORIGENES_PERMITIDOS`.
+No configurar `VITE_DEMO_PASSWORD` en Vercel: Vite puede incorporar su valor
+al JavaScript público. Mantener DSN y claves privilegiadas fuera del frontend.
+
+GitHub registró despliegues satisfactorios de la API, el worker y dos proyectos
+Vercel del fork para `d432644` (2026-12-02). Quedan por comprobar el dominio
+definitivo, configuración efectiva y aceptación funcional.
 
 ## 4. Comprobaciones después de desplegar
 
