@@ -1,7 +1,6 @@
 # web · frontend de prueba (React + TypeScript)
 
-Aplicación **de prueba** del piloto LATAM Equipaje: consume las nueve rutas
-publicadas de `/api/v1` con **polling** (sin WebSockets ni SSE) y muestra el
+Aplicación **de prueba** del piloto LATAM Equipaje: consume las rutas de `/api/v1` con **polling** (sin WebSockets ni SSE) y muestra el
 sobre único de §4 con sus cinco estados de UI (`cargando`, `datos`,
 `datos + avisos[]`, `error` con `traza_id` copiable y `sin datos` explícito).
 La especificación vinculante es `AGENT.md` §9; la fuente de verdad de los datos
@@ -37,7 +36,7 @@ Comprobaciones rápidas:
 - `http://localhost:8000/api/v1/salud` responde el sobre con
   `datos.estado = "ok"` (no exige token).
 - `http://localhost:8000/api/v1/docs` muestra la documentación interactiva
-  (deshabilitada con `ENTORNO=produccion`).
+  (modo de solo consulta con `ENTORNO=produccion`).
 - `http://localhost:8000/api/v1/openapi.json` publica el contrato usado para
   generar los tipos.
 
@@ -90,8 +89,10 @@ todo lo que no sea `https`, `*` incluido— y contradice la especificación. Si 
 API local no escucha en `8000`, cambia el `target` del proxy, no el modo del
 cliente.
 
-El token de Supabase Auth no se escribe en `.env` ni en ningún otro archivo: se
-pega en la interfaz y solo vive en el `localStorage` de ese navegador.
+El acceso utiliza correo y contraseña mediante Supabase Auth. Configura
+`VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` con valores públicos. El SDK
+administra persistencia y renovación de sesión; el cliente HTTP envía el token
+con `Authorization: Bearer`. Ya no se pega un JWT manualmente.
 
 ## 3. Arrancar el frontend
 
@@ -113,40 +114,28 @@ Otros comandos:
 lo importe: `@testing-library/react@16` lo exige como *peer* y npm no lo instala
 solo. No lo quites como «dependencia sin usar».
 
-## 4. Obtener el token de Supabase Auth
+## 4. Iniciar sesión con Supabase Auth
 
-La API verifica el JWT de Supabase Auth (§8): firma, `aud`, `exp` e `iss`, y
-lee los permisos de **`app_metadata`** (nunca de `user_metadata`). Para el panel
-del operador el usuario debe tener:
+Introduce correo y contraseña de una cuenta aprovisionada según [USUARIOS.md](../api/datos/USUARIOS.md).
+`src/api/sesion.ts` usa `signInWithPassword`, persistencia y renovación de sesión,
+y elimina el token residual del flujo anterior. Rol y aeropuerto se leen de
+`app_metadata`; el backend verifica JWT y permisos.
 
-```json
-{ "app_metadata": { "rol": "operador", "aeropuerto": "LIM" } }
-```
+| Rol | Navegación |
+|---|---|
+| Pasajero | Mi equipaje y Copiloto |
+| Operador | Alertas, simulación, métricas y perfil de vuelo |
+| Presentador | Alertas y equipaje con restricciones del servidor |
 
-Pide el `access_token` con el grant de contraseña (usuarios de prueba del
-proyecto demo):
+El ingreso rápido rellena cuentas demo. **Dejar `VITE_DEMO_PASSWORD` vacío
+en Vercel y cualquier build distribuido**: el valor puede quedar en el
+JavaScript público aunque el campo oculte la contraseña. Introducirla
+manualmente y utilizar cuentas aisladas de demostración.
 
-```bash
-curl -s -X POST "https://<tu-proyecto>.supabase.co/auth/v1/token?grant_type=password" \
-  -H "apikey: <anon-key-del-proyecto>" \
-  -H "Content-Type: application/json" \
-  -d '{"email":"operador@example.com","password":"<contraseña-de-prueba>"}' \
-  | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])'
-```
-
-La alternativa es el enlace mágico por correo (email magic link) del mismo
-proyecto: tras iniciar sesión en el cliente de Supabase, el `access_token`
-equivalente está en la sesión.
-
-El token se pega en el campo **«Token de Supabase Auth (JWT)»** de la cabecera.
-Es una **herramienta local de prueba**:
-
-- solo se guarda en el `localStorage` de ese navegador (clave
-  `latam-equipaje.token-prueba`);
-- no se registra en consola, no se escribe en ningún archivo, no viaja en la URL
-  ni aparece en mensajes de error; la única salida es la cabecera
-  `Authorization: Bearer …` que arma `src/api/cliente.ts`;
-- «Borrar token» lo elimina del almacenamiento local.
+El frontend se despliega desde el [fork](https://github.com/Jenss-UNI/latam_airlines).
+Configurar raíz `web/`, build `npm run build`, salida `dist/`, variables públicas
+de Supabase y origen HTTPS de Railway; autorizar el origen exacto del frontend
+en el backend. Ver [DESPLIEGUE.md](../api/datos/DESPLIEGUE.md).
 
 ## 5. Qué cubre la aplicación
 
@@ -160,7 +149,9 @@ Es una **herramienta local de prueba**:
 | Operador | Simulación | `POST /api/v1/simulacion/avanzar` |
 | Operador | Métricas del modelo | `GET /api/v1/modelo/metricas` |
 | Operador | Perfil retrospectivo | `GET /api/v1/vuelos/{vuelo_id}/perfil` |
-| Operador | Servicio (healthcheck, sin token) | `GET /api/v1/salud` |
+| Alertas | Simulador de cierre | `GET /api/v1/rampa/ruta` |
+| Alertas | Resumen de decisiones | `GET /api/v1/panel/decisiones` |
+| Servicio | Healthcheck sin token | `GET /api/v1/salud` |
 
 Contrato de polling implementado en `src/api/usePolling.ts` (§9): 15 s de
 reposo y 10 s con el panel activo (`aria-busy` o foco), jitter de ±20 %,
@@ -204,7 +195,7 @@ divergencias entre §9 y el OpenAPI publicado.
 
 ```text
 web/
-├── env.example             # plantilla versionada de VITE_API_BASE_URL
+├── env.example             # variables públicas de API y Supabase
 ├── index.html
 ├── vite.config.ts          # Vite + React + Vitest (jsdom)
 ├── tsconfig*.json          # estricto, sin emit
@@ -214,7 +205,7 @@ web/
     │   ├── esquema.ts      # nombres y formas de §9
     │   ├── cliente.ts      # pedir<T>, único punto de parseo
     │   └── usePolling.ts   # contrato de polling de §9
-    ├── componentes/        # Sobre (5 estados), Panel, token, idempotencia
+    ├── componentes/        # Acceso, Sobre (5 estados), Panel, idempotencia
     ├── pantallas/          # pasajero y operador, por ruta publicada
     ├── pruebas/            # Vitest + Testing Library
     ├── App.tsx

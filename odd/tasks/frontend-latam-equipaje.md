@@ -1,5 +1,7 @@
 # ODD · Frontend de prueba (LATAM Equipaje · SCL–LIM)
 
+> **Actualización 2026-12-02 (`d432644`):** T5, T6 y T8 tienen implementación versionada (acceso por contraseña, sesión Supabase, navegación por rol y experiencia visual). El acceso por contraseña reemplaza el magic link como flujo principal. T9 y T10 conservan aceptación pendiente: integración autenticada y revisión de seguridad del build. El fork `Jenss-UNI/latam_airlines` estaba sincronizado y registraba dos despliegues Vercel satisfactorios; esto no demuestra aceptación funcional. Se conserva el historial anterior. Ver [CIERRE.md](../../api/datos/CIERRE.md).
+
 Frontend de prueba del piloto: paneles de pasajero y operador sobre las nueve rutas de `/api/v1`, con polling y sin WebSockets.
 Vive en `web/` (React + TypeScript + Vite, `AGENT.md` §9) y su fuente de diseño en `design/` (sistema y tableros 01–05).
 
